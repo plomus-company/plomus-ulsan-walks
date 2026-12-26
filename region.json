@@ -1,0 +1,49 @@
+{
+  "slug":"ulsan",
+  "name":"울산",
+  "en":"ULSAN",
+  "tag":"등대에 뜬 해와 대숲에 내린 별",
+  "places":[
+    {
+      "name":"간절곶",
+      "en":"Ganjeolgot Cape",
+      "theme":"beach",
+      "model":"lighthouse",
+      "time":"morning",
+      "item":"해맞이 엽서",
+      "fact":"간절곶 등대 근처에는 엽서에 소망을 적어 부칠 수 있는 커다란 소망우체통이 있어요.",
+      "question":"간절곶에서 소망을 담은 엽서를 어디에 넣을까요?",
+      "answers":["소망우체통","등대 창문","조개 바구니"],
+      "correct":0
+    },
+    {
+      "name":"대왕암공원",
+      "en":"Daewangam Park",
+      "theme":"beach",
+      "model":"cliffs",
+      "time":"dusk",
+      "item":"파도 자석",
+      "fact":"대왕암공원의 울퉁불퉁한 바위 해안 옆으로 일산해수욕장의 부드러운 모래밭이 이어져요.",
+      "question":"대왕암공원과 이웃한 모래 해변은 어디일까요?",
+      "answers":["진하해수욕장","일산해수욕장","해운대해수욕장"],
+      "correct":1
+    },
+    {
+      "name":"태화강 십리대숲",
+      "en":"Simni Bamboo Grove",
+      "theme":"forest",
+      "model":"bamboo",
+      "time":"night",
+      "item":"댓잎 책갈피",
+      "fact":"태화강 십리대숲의 은하수길에서는 대나무 줄기 사이로 작은 불빛들이 별처럼 반짝여요.",
+      "question":"십리대숲에서 별빛을 닮은 조명을 만나는 길은 무엇일까요?",
+      "answers":["해맞이길","솔바람길","은하수길"],
+      "correct":2
+    }
+  ],
+  "sources":[
+    "https://www.ulsan.go.kr/tour/kor/unit/attrctn/view.ulsan?mId=001002001000000000&unqId=14",
+    "https://www.ulsan.go.kr/tour/korean/contents.ulsan?mId=001002004003000000",
+    "https://ulsan.go.kr/s/garden/bbs/list.ulsan?bbsId=BBS_0000000000000165&mId=001002001000000000"
+  ]
+}

@@ -1,0 +1,27 @@
+const root=self.registration.scope
+const prefix='plomus-walks-'+root+'::'
+const version=prefix+'__REVISION__'
+const paths=['index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png','icon.svg'].map(p=>new URL(p,root).href)
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(version)
+ await cache.addAll(paths.map(url=>new Request(url,{cache:'reload'})))
+})()))
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const name of await caches.keys())if(name.startsWith(prefix)&&name!==version)await caches.delete(name)
+ await self.clients.claim()
+})()))
+self.addEventListener('fetch',event=>{
+ if(event.request.method!=='GET')return
+ const url=new URL(event.request.url)
+ url.search=''
+ const key=url.href===root?paths[0]:url.href
+ if(!paths.includes(key))return
+ event.respondWith((async()=>{
+  const cache=await caches.open(version)
+  const cached=await cache.match(key)
+  if(cached)return cached
+  const res=await fetch(new Request(key))
+  if(res.ok)await cache.put(key,res.clone())
+  return res
+ })())
+})
