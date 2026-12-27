@@ -35,8 +35,7 @@ function heightAt(z){
 }
 const location3=(x,z)=>[curve(z)+x,heightAt(z),z]
 function reserved23(x,z,extra=0){
- const b=sc.userData.lookout23
- return b&&Math.abs(z-b.center)<2.45+extra&&(x-curve(z))*b.side>2.98&&(x-curve(z))*b.side<b.reach+.44+extra
+ return sc.userData.decks24?.some(b=>Math.abs(z-b.center)<2.45+extra&&(x-curve(z))*b.side>2.98&&(x-curve(z))*b.side<b.reach+.44+extra)
 }
 function rolling(x,z){
  if(reserved23(x,z,1.8))return heightAt(z)-.29
@@ -61,7 +60,9 @@ function facets(points,colors,indices,lit=false,pattern=0){
    const x=pts.getX(i),y=pts.getY(i),z=pts.getZ(i)
    const strata=Math.sin(x*.39+z*.18+y*.93)*Math.sin(z*.62-x*.28+y*.41)
    const dry=Math.sin(x*.17+y*.43-z*.32)
-   const shade=1+.11*strata+.044*dry
+   const crag=pattern===3||pattern===15
+   const joint=crag?Math.max(0,1-12*Math.abs(Math.sin(y*4.8+x*.91-z*.46+.41*strata))):0
+   const shade=(1+.11*strata+.044*dry)*(1-.23*joint)
    a.setXYZ(i,a.getX(i)*shade,a.getY(i)*(shade-.024*dry),a.getZ(i)*(shade-.058*dry))
   }
  }
@@ -101,7 +102,7 @@ function riverSurface(){
   value.lerp(shine,stripe*ripple*ripple*(dusk?.62:night?.22:.18))
   color.setXYZ(k,value.r,value.g,value.b)
  }
- if(gl){lake.material.userData.water221=true;lake.material.roughness=.29;lake.material.metalness=.13;sc.userData.water8=lake.material}
+ waves24(lake)
  // Short, foreshortened highlights break up the reflections on the water.
  const P=[],C=[],I=[],tint=new T.Color()
  for(let j=0;j<(gl?134:47);j++){
@@ -144,7 +145,7 @@ function hikingPath(){
   for(let k=0;k<tiles;k++){
    const a=6.8/tiles
    const tint=wood?pick([0xa27a58,0x976e52,0xb18a66,0xb0865e]):valley?pick([0xaa9881,0xb09b7f,0xb5a388]):pick([0xb7b1a6,0xbab4ad,0xb1aba0])
-   const gap=valley&&!wood?0:.004
+   const gap=valley&&!wood?0:wood?.009:.012
    strip(-3.4+k*a+gap,-3.4+(k+1)*a-gap,z,z+course-gap,tint,.88+R()*.08)
   }
  }
@@ -160,7 +161,7 @@ function hikingPath(){
  for(let k=0;k<=trailLength+16;k++){
   const z=k+10.5,h=heightAt(z),x=curve(z),dz=heightAt(z+1)-h,dx=curve(z+1)-x,yaw=Math.atan2(dx,1),span=Math.hypot(1,dx)
   for(let s of [-1,1]){
-   if(s===sc.userData.lookout23.side&&Math.abs(z+.5-sc.userData.lookout23.center)<2.01)continue
+   if(sc.userData.decks24.some(b=>s===b.side&&Math.abs(z+.5-b.center)<2.48))continue
    const u=x+s*3.37,metal=0x343d40
    box(wood?0x583e2e:0x787977,u+dx/2,h+dz/2-.074,z+.5,.15,.25,span+.016,null,false,-dz,yaw)
    if(wood||valley&&s===-1){
@@ -234,6 +235,12 @@ function eaves(x,y,z,w,d,h){
   }
  }
  box(0x696d6e,x,y+h,z,w*.44,.16,.26)
+ for(let j=-5;j<=5;j++){
+  const u=j*.087,v=y+h*.168*(2*u)**4
+  box(0x235b52,x+w*u,v-.157,z+d*.475,.18,.16,.43)
+  box(0xbb603e,x+w*u,v-.157,z+d*.475+.22,.128,.12,.042)
+  box(0xefd49d,x+w*u,v-.157,z+d*.475+.249,.065,.063,.016,null,false,0,0,.785)
+ }
 }
 function village(x,y,z,s=1,open=false){
  box(0x99978e,x,y+.24*s,z,10*s,.48*s,5.9*s)
@@ -282,12 +289,12 @@ function marketRow(){
   box(0x664837,x+1.1*side,5.97,z,.54,.121,4.9)
   box(0x4b4e44,x+side,3.92,z,.38,.19,4.87)
   for(let k of [-1.35,0,1.35]){
-   box(0x69584a,x+1.13*side,4.89,z,.17,.075,1.12)
-   for(let edge of [-1,1])box(0x3b3029,x+1.14*side,4.89,z+edge*.55,.16,1.95,.076)
+   box(0x69584a,x+1.13*side,4.89,z+k,.17,.075,1.12)
+   for(let edge of [-1,1])box(0x3b3029,x+1.14*side,4.89,z+k+edge*.55,.16,1.95,.076)
    box(night?0xf6b15e:0x3c5360,x+1.21*side,4.88,z+k,.12,1.84,1.06,null,night)
    box(0x564539,x+1.1*side,4.88,z+k,.14,1.84,.073)
   }
-  if(n===8&&side===sc.userData.lookout23.side)continue
+  if(sc.userData.decks24.some(b=>b.side===side&&Math.abs(z-b.center)<.1))continue
   box(0x4f392a,x,1,z,1.82,1.27,4.24)
   for(let k=-3;k<=3;k++)box(k%2&&!china?0xe1cfaa:c,x,3.19,z+k*.695,3.39,.139,.69,null,false,0,0,side*.181)
   for(let k of [-1,1]){
@@ -323,6 +330,7 @@ function besidePath(){
  const town=['hanok','temple','gate','fort'].includes(place)
  if(town)for(let j of [19,33,49])for(let s of [-1,1]){
   const z=j+s*2,x=curve(z)+s*9.2,h=heightAt(z)-.29
+  if(reserved23(x,z,4.6))continue
   if(s>0&&j===33)shelter(x,h,z,1.24)
   else village(x,h,z,.75)
   box(0xa29b8c,x,h-.45,z,9,1.02,6)
@@ -401,6 +409,44 @@ function regional22(){
  box(0xeec795,x,1.59,z+.681,.62,.35,.041)
 }
 function detail8(model){
+ if(model==='fort'||model==='gate'){
+  for(const sign of [-1,1]){
+   for(let k=0;k<4;k++)for(let j=0;j<11;j++){
+    const x=sign*(5.1+j*1.42+(k%2)*.52)
+    box([0x908b7c,0xa49c8b,0x968e80][(k+j)%3],x,.3+k*.58,2.52,1.39,.546,.15)
+   }
+   for(let j=0;j<7;j++)box(0x675950,sign*(5.2+j*2.6),3.12,0,2.1,.14,5.15)
+  }
+  for(const u of [-3,0,3])for(let j=0;j<13;j++){
+   const a=(j+.5)*pi/13
+   box(j===6?0xdcd2bd:0xb8aa95,u+1.21*Math.cos(a),2.42+1.15*Math.sin(a),2.69,.29,.277,.23,null,false,0,0,a)
+  }
+ }
+ if(model==='pagoda'){
+  for(let j=0;j<(D.slug==='jeonbuk'?6:5);j++){
+   const w=6-j*.77,y=j*2.13
+   for(let k of [-1,1]){
+    box(0x948776,k*(w/2-.13),y+.89,w/2,.255,1.75,.178)
+    box(0xb0a28c,k*(w/2+.86),y+2.139,0,.46,.134,w+2.14,null,false,0,0,.15*k)
+   }
+   box(0x766b61,0,y+1.64,0,w+.73,.09,w+.7)
+  }
+ }
+ if(model==='museum'){
+  for(let j=1;j<=5;j++)box(0xcbd2ce,0,j*.91,4.411,18,.055,.073)
+  for(let j=0;j<4;j++)box(j%2?0xbcb7ab:0xd1c9be,0,.075+j*.15,6.6-j*.44,11-j*.21,.15,.59)
+  box(0x435d68,0,2.77,5.47,9.15,.14,2.27)
+  for(let k=-2;k<=2;k++)box(0x8a9fa0,k*2.1,1.38,6.25,.093,2.76,.092)
+ }
+ if(model==='lighthouse'){
+  cyl(0x403f3c,0,13.9,0,.055,1.47,1,8)
+  ball(0xefd39d,0,14.61,0,.13,.13,.13)
+  for(let j=0;j<16;j++){
+   const a=j*pi/8
+   box(0x635750,Math.cos(a)*1.73,10.014,Math.sin(a)*1.73,.094,.59,.101,null,false,0,-a,.36)
+  }
+  for(let j=0;j<4;j++)box(0x524d41,-5.36+.87*j,1.27,1.51,.58,.86,.083)
+ }
  if(model==='lighthouse')regional22()
  if(model==='bridge'&&D.slug==='busan'){
   for(let k=-32;k<32;k++){
@@ -648,7 +694,7 @@ function render(t,menu,shoot,x,z,moving){
  const f=innerWidth/innerHeight,wx=curve(z)+x,h=heightAt(z)
  spin.forEach(o=>o.rotation.z=t*.42)
  const wave=sc.userData.water8?.map
- if(wave)wave.offset.set(.043*t,.018*t)
+ if(wave)wave.offset.set(steady22?0:.043*t,steady22?0:.018*t)
  coins.forEach((o,j)=>{o.rotation.y=t*1.8+j;o.position.y=heightAt(o.position.z)+1.11+.08*Math.sin(t*3+j);o.visible=!lensOpen&&!shoot&&!taken[j]})
  // All views use the same point on the path. Reframe by rotating at the
  // eye, including the final souvenir shot. No detached camera or orbit.

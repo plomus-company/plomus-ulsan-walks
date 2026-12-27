@@ -15,6 +15,11 @@ function raster(a,b,c,color,w,h,texture){
   buf=texture.levels[level];sz=256>>level;mask=sz-1
   uc=c[3]*sz*C;ua=a[3]*sz/a[2]-uc;ub=b[3]*sz/b[2]-uc
   vc=-c[4]*sz*C;va=-a[4]*sz/a[2]-vc;vb=-b[4]*sz/b[2]-vc
+  if(texture===surfaceTiles[11]){
+   const dt=sc.userData.motion24?.time.value||0
+   const u=sz*((dt*.043)%1),v=sz*((dt*.018)%1)
+   uc+=u*C;ua+=u*A;ub+=u*B;vc-=v*C;va-=v*A;vb-=v*B
+  }
  }
  const red=color&255,green=(color>>8)&255,blue=(color>>16)&255
  // Restrict expensive texture sampling to each scanline's intersection with
@@ -190,7 +195,9 @@ function foliagePixels(pv,w,h){
  const q=new T.Vector4(),scale=.5*h*cam.projectionMatrix.elements[5]
  for(const obj of sc.children){
   if(!obj.isSprite||!obj.visible)continue
-  const p=obj.position;q.set(p.x,p.y,p.z,1).applyMatrix4(pv)
+  const p=obj.position,motion=sc.userData.motion24
+  const sway=motion&&!obj.userData.lightHalo?motion.wind.value*obj.scale.x*.57*Math.sin(p.x*.32+p.z*.17+motion.time.value*1.46):0
+  q.set(p.x+sway,p.y,p.z,1).applyMatrix4(pv)
   if(q.w<.25)continue
   const d=1/q.w,W=scale*obj.scale.x*d,H=scale*obj.scale.y*d,l=(1+q.x*d)*w/2-W/2,t=(1-q.y*d)*h/2-H/2
   const x1=Math.max(0,Math.ceil(l)),x2=Math.min(w,Math.ceil(l+W)),y1=Math.max(0,Math.ceil(t)),y2=Math.min(h,Math.ceil(t+H))

@@ -44,7 +44,12 @@ function terrain6(id,isDusk){
   const a=j*2*Math.PI/N,s=Math.sin(a),c=-Math.cos(a),f=k/M,r=75+885*f,x=r*s,z=r*c
   const code=g.cover[Math.round(32+z/30)*65+Math.round(32+x/30)],at=(u,v)=>groundSample9(g,u,v)
   const rise=(at(x,z)-low)*Math.min(.103,38/range)
-  const shade=Math.min(1.29,Math.max(.59,.96+(at(x+30,z)-at(x-30,z)+at(x,z+30)-at(x,z-30))*.004))
+  // Finite differences in metres. Suppress rooftop relief on water.
+  const east=at(x+30,z),west=at(x-30,z),north=at(x,z-30),south=at(x,z+30)
+  const dx=(east-west)/60,dz=(south-north)/60
+  const normalLight=(.71+.58*dx-.39*dz)/Math.sqrt(1+dx*dx+dz*dz)
+  const hollow=Math.max(0,(east+west+north+south)*.25-at(x,z))
+  const shade=code===80?.93:.61+.54*Math.max(0,normalLight)-Math.min(.16,.008*hollow)
   const tone=code===80?0:code===10?1:code===50||code===60?2:3
   const dist=54+f*94
   return [s*dist,-1.5+Math.min(1,f*7)*(rise+(tone?1.7:0)),25+c*dist,tones[tone],shade*(1-.22*f)]
@@ -137,7 +142,7 @@ function analyse7(samples){
  }
  if(elapsed.length<2)return null
  const total=elapsed.reduce((a,b)=>a+b,0)
- return {count:elapsed.length,fps:1000*elapsed.length/total,p95:p(elapsed,.95),draw:p(cost,.5),gap:p(outside,.5),
+ return {count:elapsed.length,fps:1000*elapsed.length/total,p95:p(elapsed,.95),p99:p(elapsed,.99),over50ms:elapsed.filter(dt=>dt>50).length,draw:p(cost,.5),gap:p(outside,.5),
   sparse:elapsed.length<24||outside.filter((d,i)=>d>240&&d>cost[i]*3).length>=Math.max(2,elapsed.length*.1)}
 }
 function format7(r,course,size){
@@ -196,7 +201,9 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={build:'KW2.3-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+   report8={build:'KW2.4-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+    minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
+    endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
     navigationMs:performance.getEntriesByType?.('navigation')[0]?.domContentLoadedEventEnd||null}
    lastKey7=key;last6=format7(r,course,size)
@@ -484,6 +491,7 @@ function setup8(el,playing,course){
   if(!playing){q('stats6').textContent='';q('export8').hidden=true}
  }})
  el.querySelector('.air8').insertAdjacentHTML('afterend','<p>'+L6('빛에서 ‘하루 여행’을 선택하면 걸음에 따라 아침에서 밤으로 바뀝니다. 길에 표시된 화살표를 따라 옆으로 걸으면 전망 데크에 도착합니다.','Choose Day cycle under Light to walk from dawn to night. Follow the arrow sideways to the lookout.','光の「一日の旅」で歩くにつれて朝から夜へ。矢印に沿って横に進むと展望台です。','选择光线中的“一日游”，沿途从清晨走到夜晚。按箭头横向走向观景台。')+'</p>')
+ el.querySelector('.air8').insertAdjacentHTML('afterend',journal24(course))
  if(playing)return
  const hydro=!capital6&&(['island','beach','river'].includes(D.places[course].theme)||['lake','ship','reeds','pavilion'].includes(D.places[course].model))
  const rides=[L6('자전거','Bike','自転車','自行车'),L6('케이블카','Cable car','ロープウェイ','缆车')]
@@ -499,31 +507,73 @@ function setup8(el,playing,course){
   a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(report8,null,2));a.click()
  }
 }
-// Local trail coordinates. Keep the side path separated from completion triggers.
+// Two independent, optional walks. Only a photo taken on a deck earns its mark.
 function lookout23(center,side,edge,reach){
- sc.userData.lookout23={center,side,edge,reach}
+ const first={center,side,edge,reach,id:0}
+ const second={...first,side:-side,id:1,center:capital6?center-7:site.model==='market'?23.75:23.5}
+ sc.userData.lookout23=first
+ sc.userData.decks24=[first,second]
+}
+function bay24(x,z){
+ const pair=sc.userData.decks24
+ if(!pair)return null
+ return Math.abs(x)>pair[0].edge-.38?pair[x*pair[0].side>0?0:1]:pair[z>(pair[0].center+pair[1].center)/2?0:1]
+}
+function deckKey24(course){
+ return 'plomus.views.24.'+(capital6?'seoul':D.slug)+'.'+course
+}
+const session24=new Map()
+function visited24(course){
+ const key=deckKey24(course)
+ let bits=session24.get(key)||0
+ try{const v=localStorage.getItem(key);if(/^[123]$/.test(v))bits|=Number(v)}catch{}
+ return bits
+}
+const viewTitle24=()=>L6('풍경 수첩','View journal','風景手帳','风景手册')
+const viewName24=id=>id?L6('등불 쉼터','Lantern stop','灯りの休憩所','灯笼小亭'):L6('전망 데크','Lookout','展望台','观景台')
+function collect24(course,x,z){
+ const b=bay24(x,z)
+ if(!b||x*b.side<=b.edge+.25||Math.abs(z-b.center)>1.58||running6)return ''
+ const bits=visited24(course)|(1<<b.id),key=deckKey24(course)
+ session24.set(key,bits)
+ let info=''
+ try{localStorage.setItem(key,String(bits))}catch{info=' · '+L6('이번 접속만','Session only','今回のみ','仅本次')}
+ return '<p>✓ '+viewName24(b.id)+' · '+viewTitle24()+' '+(bits===3?2:1)+'/2'+info+'</p>'
+}
+function journal24(course){
+ const all=course==null,n=capital6?12:3
+ let rows='',count=0
+ for(let j=0;j<n;j++){
+  if(!all&&j!==course)continue
+  const bits=visited24(j)
+  count+=(bits&1)+(bits>>1)
+  rows+='<p style="margin:.45em 0">'+(all?escape6(capital6?stops[j][0]:D.places[j].name)+'<br>':'')+
+    (bits&1?'✓ ':'○ ')+viewName24(0)+'　'+(bits&2?'✓ ':'○ ')+viewName24(1)+'</p>'
+ }
+ const label=viewTitle24()+' · '+count+'/'+(all?n*2:2)
+ const help=L6('두 샛길 안쪽에서 풍경을 촬영하세요. 수첩에는 이 기기의 코스별 촬영 여부만 남습니다.','Take a scenic photo on each side path. This journal stores only completion marks on this device.','両方の寄り道で風景を撮影。手帳にはこの端末の撮影マークだけが残ります。','在两条支路上拍照。手册只在本设备记录拍摄标记。')
+ return all?'<details style="margin:12px 0"><summary>'+label+'</summary>'+rows+help+'</details>':'<div><strong>'+label+'</strong>'+rows+help+'</div>'
 }
 function deckMove23(x,z,dx,dz,near,far){
- const b=sc.userData.lookout23
+ const b=bay24(x,z)
  if(!b)return [x,z]
  const {center,side,edge,reach}=b,road=edge-.38
- // Slide along the parapet instead of snapping back to the main path.
- let u=x*side, v=Math.max(near,Math.min(far,z+dz))
+ let u=x*side,v=Math.max(near,Math.min(far,z+dz))
  if(u>road)v=Math.max(center-1.57,Math.min(center+1.57,v))
  u=Math.max(-road,Math.min(v>=center-1.57&&v<=center+1.57?reach-.43:road,u+side*dx))
  return [side*u,v]
 }
 function deckCue23(x,z,yaw){
- const b=sc.userData.lookout23
- if(!b)return ''
- const {center,side,edge}=b,delta=z-center
- if(x*side>edge+.25)return L6('전망 데크 · 풍경 촬영','Lookout · Take a photo','展望台 · 風景撮影','观景台 · 拍照')
- if(Math.abs(delta)>1.58)return ''
- const left=Math.cos(yaw)*side<0
- return (left?'← ':'')+L6('전망 데크','Lookout','展望台','观景台')+(left?'':' →')
+ const b=bay24(x,z)
+ if(!b||Math.abs(z-b.center)>1.58)return ''
+ if(x*b.side>b.edge+.25)return viewName24(b.id)+' · '+L6('풍경 촬영','Take a photo','風景撮影','拍照')
+ const left=Math.cos(yaw)*b.side<0
+ return (left?'← ':'')+viewName24(b.id)+(left?'':' →')
 }
 function buildLookout23(){
- const {center,side,edge,reach}=sc.userData.lookout23
+ for(const b of sc.userData.decks24)buildStop24(b)
+}
+function buildStop24({center,side,edge,reach,id}){
  const X=(x,z)=>side*x+(capital6?0:curve(z)),Y=z=>capital6?.017:heightAt(z)
  const plank=(color,u,y,z,w,h,d,angle=0,glow=false)=>{
   if(capital6)box(color,X(u,z),Y(z)+y,z,w,h,d,angle,0,0,null,glow)
@@ -556,6 +606,104 @@ function buildLookout23(){
   plank(0xffde93,edge+.04,1.32,center+sign*1.96,.155,.19,.155,0,true)
   plank(dark,edge+.04,1.44,center+sign*1.96,.21,.05,.21)
   plank(brass,edge-.73,.034,center+sign*.16,.53,.027,.074,sign*side*.71,true)
+ }
+ if(!id)return
+ // Open timber canopy with a clear view from an eye height of 1.62 m.
+ for(const sign of [-1,1]){
+  const z=center+sign*1.86
+  for(const u of [edge+.11,reach-.12]){
+   plank(wood,u,1.36,z,.135,2.74,.135)
+   plank(dark,u,.18,z,.175,.37,.18)
+   plank(brass,u,2.44,z,.18,.073,.18)
+   plank(0x22554d,u,2.55,z,.31,.115,.21)
+  }
+  plank(wood,mid,2.69,z,width+.4,.16,.18)
+  const hook=edge+.36
+  plank(dark,hook,2.52,z,.032,.36,.032)
+  plank(0xffbb64,hook,2.26,z,.225,.32,.226,0,true)
+  for(const h of [2.07,2.44])plank(dark,hook,h,z,.26,.058,.26)
+ }
+ for(let j=0;j<=16;j++){
+  const z=center+(j-8)*.255
+  plank(j%2?0x355251:0x2b4046,mid,2.85+.07*Math.abs(j-8)/8,z,width+.62,.149,.259)
+ }
+ // Inlaid amber direction strip distinguishes the second entrance.
+ for(let k=-2;k<=2;k++)plank(brass,mid,.021,center+k*.23,width*.56,.02,.032)
+}
+// Coherent wind and two crossing swells. Uniform updates do not upload geometry.
+function atmosphere24(world){
+ return world.userData.motion24??={time:{value:0},wind:{value:0},sky:{value:new T.Color()},sun:{value:new T.Vector3()},tint:{value:new T.Color()}}
+}
+function refresh24(world){
+ leaves24(world,climate8[0])
+ const a=world.userData.air8,m=atmosphere24(world)
+ const calm=capital6?steadyPOV:steady22
+ m.time.value=calm||typeof performance==='undefined'?0:performance.now()*.001
+ m.wind.value=calm?0:climate8[1]===2?.037:.021
+ if(!a)return
+ m.sky.value.copy(world.fog.color).lerp(a.hemi.color,.21).multiplyScalar(.26*a.hemi.intensity)
+ m.sun.value.subVectors(a.sun.position,a.sun.target.position).normalize()
+ m.tint.value.copy(a.sun.color).multiplyScalar(.53*a.sun.intensity)
+}
+function wind24(mat,world){
+ const m=atmosphere24(world)
+ mat.customProgramCacheKey=()=> 'kw-leaf-24'
+ mat.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{kwTime:m.time,kwWind:m.wind})
+  s.vertexShader='uniform float kwTime,kwWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   #ifdef USE_INSTANCING
+    float phase24=dot(instanceMatrix[3].xz,vec2(.32,.17))+kwTime*1.46;
+    float gust24=sin(phase24)+.32*sin(phase24*2.41+position.y);
+    transformed.x+=kwWind*gust24*uv.y*uv.y;
+    transformed.y+=kwWind*.23*gust24*position.x;
+   #endif`)
+ }
+}
+function waves24(mesh){
+ const mat=mesh.material,m=atmosphere24(sc)
+ sc.userData.water8=mat
+ mat.userData.water221=true;mat.roughness=.29;mat.metalness=.13
+ mat.customProgramCacheKey=()=> 'kw-waves-24'
+ mat.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{kwTime:m.time,kwSky:m.sky,kwSun:m.sun,kwTint:m.tint})
+  s.vertexShader='uniform float kwTime; varying vec3 kwPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   float sea24=sin(dot(position.xz,vec2(.69,.84))+kwTime*1.25);
+   float swell24=sin(dot(position.xz,vec2(-.53,1.41))-kwTime*1.93);
+   transformed.y+=sea24*.027+swell24*.013;
+   kwPoint=transformed;`)
+  s.fragmentShader='uniform float kwTime; uniform vec3 kwSky,kwSun,kwTint; varying vec3 kwPoint;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 eye24=normalize(cameraPosition-kwPoint);
+   vec2 slope24=cos(mat2(.94,.57,1.91,-2.27)*kwPoint.xz+kwTime*vec2(1.67,-1.23));
+   slope24+=.39*cos(mat2(4.7,-6.8,8.1,4.3)*kwPoint.xz+kwTime*vec2(-2.2,2.9));
+   vec3 n24=normalize(vec3(.091*slope24.x,1.,.124*slope24.y));
+   float rim24=1.-clamp(dot(eye24,n24),0.,1.);
+   vec3 refl24=reflect(-eye24,n24);
+   float glint24=pow(max(0.,dot(refl24,kwSun)),64.);
+   outgoingLight=mix(outgoingLight,kwSky,.045+.44*rim24*rim24*rim24)+kwTint*glint24;
+   #include <opaque_fragment>`)
+ }
+}
+// Recolour each shared canopy tile once on season change. Never recolour lamp halos.
+function leaves24(world,season){
+ const bank=world.userData.canopies
+ if(!bank||world.userData.leaves24===season)return
+ world.userData.leaves24=season
+   const tint=season===1?[1.4,1.06,1.18]:season===2?[.68,1.09,.57]:season===3?[1.57,.74,.27]:[1.01,1.12,1.18]
+ for(const [key,mat] of bank){
+  if(key>=15)continue
+  const tex=mat.map,buf=tex.image.data
+  if(!season&&!tex.userData.original24)continue
+  const ref=tex.userData.original24??=buf.slice()
+  if(!season){buf.set(ref);delete tex.userData.original24}
+  else for(let j=0;j<ref.length;j+=4){
+   if(!ref[j+3])continue
+   const v=ref[j]*.27+ref[j+1]*.63+ref[j+2]*.1
+   const mask=season===1?Math.min(1,v/155):season===4?.86:.78
+   for(let k=0;k<3;k++)buf[j+k]=Math.min(255,ref[j+k]*(1-mask)+mask*(tint[k]*v+(season===4?.34*v:0)))
+  }
+  tex.needsUpdate=true
  }
 }
 // Interpolate sun, sky and mist by position, so a player can pause on a view.
@@ -661,7 +809,7 @@ function drawWithBudget(world,camera,drawScene){
  if(lost8)return
  if(budget.rescale){budget.rescale=false;resize()}
  const start=typeof performance==='undefined'?0:performance.now()
- if(world===sc)air8(world,camera)
+ if(world===sc){air8(world,camera);refresh24(world)}
  prepareSurfaces(world,camera)
  if(gl&&world===sc){
   camera.updateMatrixWorld()
@@ -779,7 +927,11 @@ function planarUV(geometry,kind,scale){
  const p=geometry.attributes.position,n=geometry.attributes.normal,uv=[]
  for(let j=0;j<p.count;j++){
   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),wall=kind===4||kind===5||kind===8
-  if(wall)uv.push((x+z*.63)*scale,(y-z*.21)*scale)
+  if(kind===4||kind===5){
+   // Oblique bedding follows the cliff, with irregular mineral seams.
+   const vein=.065*Math.sin(.81*x+.4*z)+.022*Math.sin(3.7*z-1.9*y)
+   uv.push((x+z*.73+.14*y)*scale,(y*1.34+.19*x-.25*z+vein)*scale)
+  }else if(wall)uv.push((x+z*.63)*scale,(y-z*.21)*scale)
   else uv.push((x+.08*y)*scale,z*scale*(kind===11?1.8:1))
  }
  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -808,6 +960,7 @@ function groupCrowns(world){
  for(const [m,items] of classes){
   if(items.length<3)continue
   const mat=new T.MeshBasicMaterial({map:m.map,transparent:m.transparent,alphaTest:m.alphaTest,depthWrite:m.depthWrite,blending:m.blending,side:T.DoubleSide})
+  if(!items[0].userData.lightHalo)wind24(mat,world)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,items.length)
   for(const item of items)world.remove(item)
   world.add(mesh);batches.push({mesh,items});m.dispose()
@@ -840,17 +993,25 @@ function prepareSurfaces(world,camera){
   last.tier=budget.tier;last.pose.copy(camera.matrixWorld);last.projection.copy(camera.projectionMatrix)
   forestFrustum.setFromProjectionMatrix(forestView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(let {items,mesh} of world.userData.crownGroups){
-   let n=0
+   const memo=mesh.userData.billboard24??={rotation:new T.Quaternion(),slots:new Int32Array(items.length).fill(-1)}
+   const turn=!memo.rotation.equals(camera.quaternion)
+   memo.rotation.copy(camera.quaternion)
+   let first=items.length,final=-1,n=0
    for(let s of items){
     forestSphere.center.copy(s.position);forestSphere.radius=Math.max(s.scale.x,s.scale.y)*.74
     if(!forestFrustum.intersectsSphere(forestSphere))continue
     if(!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&s.id%2)continue
-    mesh.setMatrixAt(n++,forestMatrix.compose(s.position,camera.quaternion,s.scale))
+    if(turn||memo.slots[n]!==s.id){
+     first=Math.min(first,n);final=n;memo.slots[n]=s.id
+     mesh.setMatrixAt(n,forestMatrix.compose(s.position,camera.quaternion,s.scale))
+    }
+    n++
    }
    mesh.count=n;mesh.frustumCulled=false
-   if(n){
+   if(final>=first){
     const a=mesh.instanceMatrix
-    a.clearUpdateRanges();a.addUpdateRange(0,n*16);a.needsUpdate=true
+    if(a.updateRanges.length){first=0;final=items.length-1}
+    a.clearUpdateRanges();a.addUpdateRange(first*16,(final-first+1)*16);a.needsUpdate=true
    }
   }
  }
