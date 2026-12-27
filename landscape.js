@@ -362,27 +362,68 @@ function format7(r,course,size){
 }
 // Navigation and click-to-render are distinct. A cached resource may report 0.
 // No network collection. A user can explicitly save the JSON locally.
-const timing21={menuMs:null,firstWalkMs:null,firstCourse:null,requested:null,initialBytes:null,cachedOrUnknown:null}
+// KW-M1. Separate the first menu frame, material preparation and an actual
+// walk. Count only observable page requests started during initial load.
+// The service worker's independent offline precache is outside this scope.
+const timing21={menuMs:null,firstWalkMs:null,firstCourse:null,requested:null,initialBytes:null,cachedOrUnknown:null,
+ entry:entry30.walk<0?'menu':entry30.notes?'notes':'walk',materialsMs:null,readyMs:null,
+ firstSceneAtMs:null,interrupted:!!document.hidden,materialsFailed:false}
+let startSealedM1=false
+function hideStartM1(){
+ if(document.hidden&&!startSealedM1)timing21.interrupted=true
+}
+function markReadyM1(){
+ const m=timing21
+ if(startSealedM1||m.menuMs==null||m.materialsMs==null)return
+ if(m.entry==='walk'&&m.firstSceneAtMs==null)return
+ m.readyMs=Math.max(m.menuMs,m.materialsMs,m.entry==='walk'?m.firstSceneAtMs:0)
+ startSealedM1=true
+ document.removeEventListener?.('visibilitychange',hideStartM1)
+}
 function menuReady21(){
  if(typeof performance==='undefined'||document.hidden)return
+ document.addEventListener?.('visibilitychange',hideStartM1)
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  if(document.hidden||!performance.getEntriesByType)return
+  if(document.hidden)return
   timing21.menuMs=Math.round(performance.now())
-  const entries=['navigation','resource'].flatMap(name=>performance.getEntriesByType(name)||[])
-  if(entries.length&&entries.every(e=>Number.isFinite(e.transferSize))){
-   timing21.initialBytes=entries.reduce((n,e)=>n+e.transferSize,0)
-   timing21.cachedOrUnknown=entries.filter(e=>!e.transferSize).length
-  }
+  markReadyM1()
  }))
+}
+function loadSummaryM1(){
+ const m={...timing21,requested:undefined,transferScope:'page-before-ready',requests:null}
+ if(m.interrupted||m.materialsFailed||m.readyMs==null||!performance.getEntriesByType)return m
+ try{
+  const nav=performance.getEntriesByType('navigation')||[]
+  const resources=(performance.getEntriesByType('resource')||[]).filter(e=>e.startTime<=m.readyMs+.5)
+  const entries=nav.concat(resources)
+  m.requests=entries.length
+  if(nav.length!==1||!resources.some(e=>/\/surfaces\.webp(?:[?#]|$)/.test(e.name)))return m
+  if(!entries.every(e=>Number.isFinite(e.transferSize)&&e.transferSize>=0))return m
+  m.cachedOrUnknown=entries.filter(e=>e.transferSize===0).length
+  m.initialBytes=entries.reduce((sum,e)=>sum+e.transferSize,0)
+ }catch{}
+ return m
 }
 function beginWalk21(course){
  if(timing21.firstWalkMs==null&&typeof performance!=='undefined'&&!document.hidden){
   timing21.requested=performance.now();timing21.firstCourse=course
  }
 }
+function loadTextM1(m){
+ const skip=L6('확인 불가','unavailable','確認不可','无法确认')
+ const ready=m.interrupted||m.readyMs==null?skip:m.readyMs+' ms'
+ let transfer=skip
+ if(m.initialBytes!=null){
+  transfer=(m.initialBytes/1e6).toFixed(2)+' MB'
+  if(m.cachedOrUnknown)transfer+=' · '+L6('캐시 또는 누락 가능','cache or missing entries','キャッシュ等を含む','可能有缓存或缺项')
+ }
+ return L6('초기 준비','Initial setup','初期準備','初始准备')+' '+ready+'\n'+L6('페이지 전송','Page transfer','ページ転送','页面传输')+' '+transfer
+}
 function bench6(course,runs=1){
- if(running6)return
+ if(running6||document.hidden||lost8)return
  running6=true
+ // An interrupted attempt must never export the preceding session.
+ report8=null;last6='';lastKey7=''
  const key=testKey7(course),ticket=++serial7
  const panel=document.createElement('div'),samples=[]
 
@@ -396,7 +437,10 @@ function bench6(course,runs=1){
  if(budget.rescale){budget.rescale=false;resize()}
  const size=cv.width+' × '+cv.height
  let started=null,seconds=-1,pass=0
- const history=[],startTime=performance.now()
+ const history=[],startTime=performance.now(),wallStart=Date.now()
+ let firstFrame=null,previous=null,frameCount=0,maxIntervalMs=0,slowCount=0
+ const currentSize=()=>cv.width+' × '+cv.height
+ const ratio=devicePixelRatio,quality=budget.tier
  let lock25
  if(runs>1&&typeof navigator!=='undefined'&&navigator.wakeLock?.request){
   try{navigator.wakeLock.request('screen').then(lock=>{
@@ -405,24 +449,40 @@ function bench6(course,runs=1){
   }).catch(()=>{})}catch{}
  }
  const stopHidden=()=>{if(document.hidden)finish(true)}
+ const stopPage=()=>finish(true)
  const finish=cancel=>{
    if(!running6||ticket!==serial7)return
+   const durationMs=performance.now()-startTime,wallMs=Date.now()-wallStart
+   if(previous!=null)maxIntervalMs=Math.max(maxIntervalMs,startTime+durationMs-previous)
    running6=false;lock25?.release().catch(()=>{});ui.style.display='';panel.remove()
    document.removeEventListener?.('visibilitychange',stopHidden)
+   window.removeEventListener?.('pagehide',stopPage)
+   document.removeEventListener?.('freeze',stopPage)
    budget.last=budget.slow=budget.fast=budget.cost=0
    menu(oldRoute)
-   if(cancel)return
+   if(cancel){
+    lastKey7=testKey7(course)
+    last6=L6('측정이 중단되어 결과를 저장하지 않았습니다.','Test interrupted. No result saved.','計測を中断しました。結果は保存していません。','测量中断，未保存结果。')
+    return
+   }
+   const spanMs=previous-firstFrame
+   const whole={frames:frameCount,spanMs,maxIntervalMs,over50ms:slowCount,wallMs,
+    fps:spanMs>0?1000*(frameCount-1)/spanMs:null,
+    continuous:Math.abs(wallMs-durationMs)<2000&&spanMs>=runs*10000-500&&maxIntervalMs<1000}
    const valid=history.filter(Boolean)
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
-   const complete=stable.length===runs
+   const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+   report8={meter:'KW-M1',whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
     navigationMs:performance.getEntriesByType?.('navigation')[0]?.domContentLoadedEventEnd||null}
    try{if(location.pathname.includes('/lab25/'))localStorage.setItem('lab25.'+report8.region+'.'+course+'.'+runs,JSON.stringify(report8))}catch{}
    lastKey7=key;last6=format7(r,course,size)
+   last6+='\n'+loadTextM1(report8.startup)
+   if(whole.fps!=null)last6+='\n'+L6('준비 구간 포함','Including warm-up','準備時間込み','含预热阶段')+' '+whole.fps.toFixed(1)+' FPS'
+   if(!complete)last6+='\n'+L6('판정 보류 · 다시 측정하세요.','Inconclusive · please retest.','判定保留 · 再測定してください。','暂不判定，请重新测量。')
    if(timing21.menuMs!=null)last6+='\n'+L6('메뉴','Menu','メニュー','菜单')+' '+timing21.menuMs+' ms'
    if(timing21.firstWalkMs!=null)last6+=' · '+L6('첫 산책 준비','First scene','初回描画','首次绘制')+' '+timing21.firstWalkMs+' ms'
    if(runs>1)last6+='\n'+L6('유효 구간','Valid runs','有効区間','有效次数')+' '+stable.length+'/'+runs+' · '+(stable.length?L6('중앙 구간 표시','Median run','中央の結果','中位结果'):L6('판정 보류','Inconclusive','判定保留','暂不判定'))+'\n'+history.slice(-3).map(a=>a?a.fps.toFixed(1):'—').join(' / ')+' FPS'
@@ -435,12 +495,14 @@ function bench6(course,runs=1){
    document.getElementById('stats6')?.scrollIntoView?.({block:'nearest'})
  }
  document.addEventListener?.('visibilitychange',stopHidden)
+ window.addEventListener?.('pagehide',stopPage)
+ document.addEventListener?.('freeze',stopPage)
  panel.querySelector('button').onclick=()=>finish(true)
  function measureFrame(t){
    if(!running6||ticket!==serial7)return
-   if(lost8||document.hidden||testKey7(course)!==key){finish(true);return}
+   if(lost8||document.hidden||testKey7(course)!==key||currentSize()!==size||devicePixelRatio!==ratio||quality!==budget.tier){finish(true);return}
    started??=t
-   const s=(t-started)*.001
+   let s=(t-started)*.001
    if(s>=10){
     const segment=analyse7(samples)
     if(segment){
@@ -450,11 +512,19 @@ function bench6(course,runs=1){
     }
     history.push(segment);samples.length=0
     if(++pass===runs){finish(false);return}
-    started=null;requestAnimationFrame(measureFrame);return
+    // Continue drawing on a segment boundary instead of dropping two frames.
+    started=t;s=0
    }
    const next=Math.ceil(10-s)
    if(seconds!==next){seconds=next;panel.querySelector('span').textContent=(gl?'WebGL 2':'CPU')+' · '+(pass+1)+'/'+runs+' · '+next+' s'}
    const begin=performance.now()
+   if(previous!=null){
+    const delta=begin-previous
+    if(delta<=0){finish(true);return}
+    maxIntervalMs=Math.max(maxIntervalMs,delta)
+    if(delta>50)slowCount++
+   }
+   previous=begin;firstFrame??=begin;frameCount++
    walkPhase=s*6;stepRate=1;render(s,false,false,0,55-s*3.76,true)
    if(s>=1)samples.push({begin,draw:performance.now()-begin})
    requestAnimationFrame(measureFrame)
@@ -1155,7 +1225,9 @@ function drawWithBudget(world,camera,drawScene){
  }
  drawScene()
  if(world===sc&&mode==='walk'&&timing21.requested!=null&&!running6){
-  timing21.firstWalkMs=Math.round(performance.now()-timing21.requested);timing21.requested=null
+  const ready=performance.now()
+  timing21.firstWalkMs=Math.round(ready-timing21.requested);timing21.requested=null
+  timing21.firstSceneAtMs=Math.round(ready);markReadyM1()
  }
  if(start)sampleBudget(start,performance.now()-start,world===sc&&mode==='walk'&&!moving)
 }
@@ -1201,6 +1273,17 @@ function readSurfaces(){
   }
   dirty=true
  }
+ const decode=image.onload
+ image.onload=()=>{
+  try{decode()}catch{timing21.materialsFailed=true;return}
+  if(typeof performance==='undefined')return
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(document.hidden)timing21.interrupted=true
+   timing21.materialsMs=Math.round(performance.now())
+   markReadyM1()
+  }))
+ }
+ image.onerror=()=>{timing21.materialsFailed=true}
  image.src='./surfaces.webp'
 }
 // Break the repeated atlas grid in world space. No additional texture fetch.
