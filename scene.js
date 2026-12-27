@@ -255,7 +255,14 @@ function village(x,y,z,s=1,open=false){
    box(0x335949,u,y+3.74*s,z+2.46*s*f,1.24*s,.21*s,.61*s)
    box(0xb34b30,u,y+3.56*s,z+2.51*s*f,.71*s,.18*s,.56*s)
   }
+  // KW-X3. Stone footings and paired inset panels on the closest bays.
+  const frontX3=s>=.8&&Math.abs(x)<15&&z>=-8
+  if(frontX3)cyl(0xb3aa9d,u,y+.546*s,z+2.41*s,.233*s,.162*s,.91,10)
   if(k===2||open)continue
+  if(frontX3)for(const side of [-1,1]){
+   box(0x885339,u+(1+side*.39)*s,y+.842*s,z+2.48*s,.685*s,.49*s,.046*s)
+   box(0xd3ae6c,u+(1+.09*side)*s,y+1.183*s,z+2.51*s,.073*s,.124*s,.051*s)
+  }
   box(0x603623,u+s,y+1.97*s,z+2.4*s,1.77*s,2.93*s,.13*s)
   box(night?0xffcc7c:0xd6ccad,u+s,y+2.26*s,z+2.48*s,1.52*s,1.95*s,.045*s,null,night)
   for(let j=-3;j<=3;j++)box(0x68412c,u+(1+.217*j)*s,y+2.27*s,z+2.512*s,.047*s,2*s,.041*s)
@@ -527,7 +534,12 @@ function destination(p){
  }else if(model!=='flowers')landmark(p,regionText8[D.slug][0])
  if(model==='lighthouse'){
   for(let k=0;k<22;k++){let a=k*2*pi/22;cyl(0x414b51,Math.cos(a)*1.91,10.79,Math.sin(a)*1.91,.034,.85,1,6)}
-  cyl(0x414b51,0,11.21,0,2,.084,1,32)
+  for(let i=0;i<16;i++){
+   const a=2*pi*i/16
+   box(0x334859,1.267*Math.cos(a),11.42,1.267*Math.sin(a),.074,1.94,.074)
+  }
+  cyl(0x414b51,0,12.275,0,1.45,.124,1,32)
+  cyl(0xd1c6ad,0,.39,0,2.54,.78,.96,24)
   cyl(0xffe5ac,0,11.51,0,1.26,.89,1,24,null,true)
   for(let j=0;j<15;j++)sculptRock(R()*18-9,-1,R()*5-3,1.63,1.57,1.5,0x534d44)
  }

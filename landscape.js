@@ -1042,6 +1042,8 @@ function sampleBudget(now,ms,idle=false){
 }
 // Cull only immutable, root-level batches. Always restore full shadow casters.
 function indexBatch8(m){
+ // KW-X3. Only unit-box batches use physical UVs. Curved models keep their UVs.
+ if(m.geometry.type==='BoxGeometry')m.material.userData.boxX3=true
  if(m.count<24||!m.instanceColor)return
  const g=m.geometry
  if(!g.boundingSphere)g.computeBoundingSphere()
@@ -1474,13 +1476,22 @@ function buildStop24({center,side,edge,reach,id}){
   for(let i=0;i<4;i++){
    const u=edge+i*width/3
    plank(dark,u,.51,z,.094,1.04,.094)
-   plank(brass,u,1.04,z,.119,.04,.119)
+   plank(brass,u,1.055,z,.119,.04,.119)
+   // Flush plinth, collar and square mortise below the handrail.
+   plank(dark,u,.046,z,.168,.082,.168)
+   plank(brass,u,.102,z,.114,.03,.114)
+   plank(dark,u,.923,z,.129,.106,.129)
   }
   for(const h of [.23,.52,.81,1.01])plank(h>1?wood:dark,mid,h,z,width,.05,h>1?.145:.032)
  }
  for(let j=0;j<4;j++){
   const z=center-1.96+.98*j,m=z+.49,dx=X(reach,z+.98)-X(reach,z)
-  plank(dark,reach,.51,z,.095,1.04,.095)
+  if(j>0){
+   plank(dark,reach,.51,z,.095,1.04,.095)
+   plank(dark,reach,.046,z,.168,.082,.168)
+   plank(brass,reach,1.055,z,.119,.04,.119)
+   plank(brass,reach,.102,z,.114,.03,.114)
+  }
   for(const h of [.23,.52,.81,1.01])plank(h>1?wood:dark,reach,h,m,h>1?.14:.032,.054,Math.hypot(dx,.98)+.025,Math.atan2(dx,.98))
  }
  // Approach lights and a small brass direction marker in the paving.
@@ -1871,8 +1882,25 @@ function surface25(material,kind){
  material.userData.grain25=true
  const glass=kind===10,wood=kind===1||kind===7
  const filmW6=atmosphere24(sc)
- material.customProgramCacheKey=()=>glass?'kw25c-window':wood?'kw-w6-wood':'kw-w6-stone'
+ material.customProgramCacheKey=()=>(material.userData.boxX3?'kw-x3-box-':'kw-x3-')+(glass?'window':wood?'wood':'stone')
  material.onBeforeCompile=s=>{
+  // Follow the longest face axis for timber. Vary the starting cut per
+  // instance, keeping albedo, bump and roughness registered while moving.
+  if(!glass&&material.userData.boxX3)s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   #if defined(USE_MAP) && defined(USE_INSTANCING)
+    vec3 sizeX3=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+    vec2 faceX3=abs(normal.y)>.5?sizeX3.xz:(abs(normal.x)>.5?sizeX3.zy:sizeX3.xy);
+    vec2 cutX3=uv*faceX3;
+    vec3 seedX3=instanceMatrix[3].xyz;
+    vec2 offsetX3=fract(seedX3.xz*vec2(.371,.673)+seedX3.yx*vec2(.517,.253));
+    vMapUv=offsetX3+${wood?'(faceX3.y>faceX3.x?cutX3.yx:cutX3)*vec2(.58,1.32)':'cutX3*.64'};
+    #ifdef USE_BUMPMAP
+     vBumpMapUv=vMapUv;
+    #endif
+    #ifdef USE_ROUGHNESSMAP
+     vRoughnessMapUv=vMapUv;
+    #endif
+   #endif`)
   s.vertexShader='varying vec3 anchor25;\n'+s.vertexShader.replace('#include <project_vertex>',`
    vec4 anchored25=vec4(transformed,1.);
    #ifdef USE_INSTANCING
@@ -1995,6 +2023,7 @@ function surfaceKind(geo,c,x,y,z,w,h,d,lit){
  const width=Math.max(Math.abs(w),Math.abs(d))
  if(geo.type==='CylinderGeometry')return w>.083&&h>.88?7:-1
  if(geo.type!=='BoxGeometry')return -1
+ if(c===0x74402a&&width>.72&&h<.1)return 7
  if(width>1.3&&Math.min(Math.abs(w),Math.abs(d))<.22&&h>.08&&h<.17&&c>=0x805038&&c<=0xad856a)return 1
  if(width>1.15&&h>.036&&h<.19&&width<12&&y<.18)return 0
  if(width>1.7&&h>2.8&&h>width*1.16&&h>6.6)return 10
