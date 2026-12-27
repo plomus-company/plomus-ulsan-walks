@@ -709,14 +709,18 @@ function render(t,menu,shoot,x,z,moving){
  // eye, including the final souvenir shot. No detached camera or orbit.
  const eye=1.62
  const gait=shoot||lensOpen||steady22?0:stepRate
- const drift=(.009*Math.sin(walkPhase)+.0014*Math.sin(3*walkPhase))*gait
+ const lateral25=(.009*Math.sin(walkPhase)+.0014*Math.sin(3*walkPhase))*gait
  const bendAngle=Math.atan2(curve(z+2)-curve(z-2),4)
  const yaw=viewYaw+(shoot?Math.atan2(wx,z):bendAngle*.78)
  const grade=(heightAt(z-1.6)-heightAt(z+1.6))*.215+(heightAt(z-3.1)-heightAt(z+3.1))*.0503
  const aim=['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3:5.25
  const pitch=shoot?Math.atan2(aim-h-eye,Math.hypot(wx,z)):-.055+.62*Math.atan(grade)*Math.cos(viewYaw)
  cam.fov=(shoot?67:60)+Math.max(0,Math.min(1,(1.2-f)/.73))*10
- cam.position.set(wx+Math.cos(yaw)*drift,h+eye-(.009*Math.cos(walkPhase*2)+.0018*Math.sin(walkPhase*4))*gait,z-Math.sin(yaw)*drift)
+ // Shorten the lateral transfer on slopes. Soften the downhill heel strike.
+ const support25=Math.min(1,Math.abs(grade)*4)
+ const drift=lateral25*(1-.32*support25)
+ const lift25=(.009*Math.cos(walkPhase*2)+.0018*Math.sin(walkPhase*4))*gait*(1-.21*support25)
+ cam.position.set(wx+Math.cos(yaw)*drift,h+eye-lift25,z-Math.sin(yaw)*drift)
  cam.rotation.set(clamp3(pitch+viewPitch,-1.25,1.32),yaw,0,'YXZ')
  cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
  if(skyLayer){

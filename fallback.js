@@ -1,6 +1,11 @@
 // Software path for devices without WebGL2. Reject off-screen instances,
 // interpolate inverse depth and clip triangles crossing the near plane.
 let frame,depth,pixels
+// Exact 8-bit Eco shading table shared across materials and courses.
+const ecoShade25=new Uint8Array(65536)
+for(let ch=0;ch<256;ch++)for(let i=0;i<256;i++){
+ ecoShade25[(ch<<8)+i]=Math.min(255,ch*((i*3+118)>>2)>>7)
+}
 function raster(a,b,c,color,w,h,texture){
  const ax=a[0],ay=a[1],bx=b[0],by=b[1],cx=c[0],cy=c[1]
  const dy1=by-cy,dy2=cy-ay,dx1=cx-bx,dx2=ax-cx,area=dy1*dx2+dx1*(ay-cy)
@@ -43,6 +48,22 @@ function raster(a,b,c,color,w,h,texture){
    from=Math.ceil(from);to=Math.floor(to)
    if(from>to)continue
    u+=from*du;q+=from*dv
+  }
+  // For long Eco spans clipping already removed pixels outside the triangle.
+  // Keep the original order of interpolation and the same inverse-depth test.
+  if(spans&&texture&&!budget.tier){
+   let k=y*w+x0+from
+   const stop=y*w+x0+to
+   for(;k<=stop;k++,u+=du,q+=dv){
+    const d=u*A+q*B+C
+    if(d<=depth[k])continue
+    depth[k]=d
+    const iz=1/d
+    const ix=((u*ua+q*ub+uc)*iz+8388608)&mask,iy0=((u*va+q*vb+vc)*iz+8388608)&mask
+    const l=buf[iy0*sz+ix]
+    pixels[k]=0xff000000|ecoShade25[(red<<8)+l]|(ecoShade25[(green<<8)+l]<<8)|(ecoShade25[(blue<<8)+l]<<16)
+   }
+   continue
   }
   for(let x=from,k=y*w+x0+from;x<=to;x++,k++,u+=du,q+=dv){
    if(!spans&&(u< -eps||q< -eps||u+q>1+eps))continue
@@ -212,11 +233,40 @@ function canopy(x,y,z,w,h,theme,variant=0){
      paint(96+(cx-96)*t+Math.sin(t*3.1)*(cx-96)*.087,34+(cy-34)*t,1.58-t,0x433a2a,theme===3?.5:1)
     }
    }
+   // Bake individual leaf facets once per shared texture. The front and
+   // back halves catch different light, with a thin vein along the midrib.
+   const stamps=[],needle=theme===4||theme===3
+   for(let k=0;k<24;k++){
+    const a=k*Math.PI/8,cs=Math.cos(a),sn=Math.sin(a)
+    const length=(2.15+(k>>3)*.94)*(needle?1.16:1)
+    const width=length*(needle?.39:theme===2?.72:.58)
+    const stamp=[]
+    for(let y=-5;y<=5;y++)for(let x=-5;x<=5;x++){
+     const along=(x*cs+y*sn)/length,across=(y*cs-x*sn)/width
+     if(along*along+Math.abs(across)**1.58>1)continue
+     const vein=Math.abs(across)<.11
+     const lit=vein?1.11:across>0?1.01+.13*cs:.91-.1*cs
+     stamp.push(x,y,lit-.052*Math.abs(along))
+    }
+    stamps.push(stamp)
+   }
    for(let {cx,cy,r} of buds){
-    for(let k=0;k<154;k++){
+    const slope=(cx-96)*-.005
+    for(let k=0;k<148;k++){
      const a=rnd()*6.283,d=Math.sqrt(rnd()),u=Math.sin(a)*d,v=Math.cos(a)*d
-     const f=.455+(cy-95)*.0045-.18*u+.23*v+.41*(rnd()-.5)+.055*Math.sin(11*u+v*6)
-     paint(cx+u*r*1.08,cy+v*r,(.8+rnd()*2.49)*(theme===4?.80:1),palettes[Math.max(0,Math.min(4,Math.floor(f*5)))],.79+rnd()*.29)
+     const x=Math.round(cx+u*r*1.08),y=Math.round(cy+v*r)
+     const f=.445+(cy-95)*.0043-.12*u+.22*v+.36*(rnd()-.5)+.058*Math.sin(11*u+v*6)
+     const c=palettes[Math.max(0,Math.min(4,Math.floor(f*5)))]
+     const size=Math.floor(rnd()*3)
+     const turn=Math.floor(8*(slope+.37*v+.44*u+.57*rnd()))&7
+     const stamp=stamps[size*8+turn],sun=.87+rnd()*.25-.12*d*d
+     for(let j=0;j<stamp.length;j+=3){
+      const xx=x+stamp[j],yy=y+stamp[j+1]
+      if(xx<0||xx>=n||yy<0||yy>=n)continue
+      const p=(yy*n+xx)*4,g=sun*stamp[j+2]
+      buf[p]=Math.min(255,(c>>16)*g);buf[p+1]=Math.min(255,((c>>8)&255)*g)
+      buf[p+2]=Math.min(255,(c&255)*g);buf[p+3]=255
+     }
     }
    }
   }
