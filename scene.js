@@ -1,25 +1,59 @@
 const focusX=[55, 48, 51]
-// Broken branch outlines remain visible through gaps in the crowns.
+// KW-W9. Bent, flared trunks with tapered forks anchored to each crown.
+// All woody parts share a vertex-coloured mesh on both rendering paths.
 function forks8(x,y,z,size){
- const P=[],C=[],I=[]
- for(let j=0;j<7;j++){
-  const a=x+2.399*j,dx=Math.sin(a)*size,dz=Math.cos(a)*size
-  const base=y+size*(.27+.041*j),rad=size*.013
-  for(let f of [-1,1]){
-   const k=P.length/3
-   P.push(x-rad,base,z,x+rad,base,z,x+.118*dx-rad*.48,base+.072*size,z+.118*dz,
-    x+.118*dx+rad*.48,base+.072*size,z+.118*dz,
-    x+.24*dx+.063*f*dz,base+size*(.186+.067*f),z+.24*dz-.063*f*dx)
-   C.push(.033,.024,.016,.091,.063,.044,.054,.032,.022,.114,.082,.066,.107,.07,.05)
-   I.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4)
+ const {P,C,I}=sc.userData.limbs8??={P:[],C:[],I:[]}
+ const phase=x*3.21+z*.84,dx=.038*Math.sin(phase),dz=.033*Math.cos(phase*1.7)
+ const bark=new T.Color(0x594638).multiplyScalar(.81+.23*Math.sin(phase*.71))
+ function point(X,Y,Z,light){
+  const j=P.length/3
+  P.push(x+size*X,y+size*Y,z+size*Z)
+  C.push(bark.r*light,bark.g*light,bark.b*light)
+  return j
+ }
+ function ring(X,Y,Z,r,n,light){
+  const first=P.length/3
+  for(let i=0;i<n;i++){
+   const a=phase+i*6.2831853/n
+   point(X+r*Math.cos(a),Y,Z+r*Math.sin(a),light*(1+.22*Math.cos(a*3.4)))
+  }
+  return first
+ }
+ function join(a,b,n){
+  for(let i=0;i<n;i++){
+   const j=(i+1)%n
+   I.push(a+i,b+i,a+j,a+j,b+i,b+j)
   }
  }
- const f=sc.userData.limbs8??={P:[],C:[],I:[]},n=f.P.length/3
- f.P.push(...P);f.C.push(...C);f.I.push(...I.map(k=>k+n))
+ const base=ring(0,-.042,0,.052,6,.43),root=ring(0,.08,0,.026,6,1.24)
+ const bend=ring(dx,.29,dz,.021,6,1.1),top=ring(-dx*.3,.67,-dz*.3,.009,6,.54)
+ join(base,root,6);join(root,bend,6);join(bend,top,6)
+ const apex=point(-dx,.804,-dz,.56)
+ for(let i=0;i<6;i++)I.push(top+i,apex,top+(i+1)%6)
+ return (X,Y,Z)=>{
+  const u=X/size,h=Y/size,v=Z/size,t=(h-.425)*1.57
+  const ax=dx*(1-1.3*t),az=dz*(1-1.3*t)
+  const a=ring(ax,.29+.38*t,az,.015,3,1.19)
+  const j=ring(ax*.55+u*.58+.12*v,.78*h,az*.55+v*.58-.12*u,.009,3,.81)
+  join(a,j,3)
+  const tip=point(u,h,v,.61),spur=point(.59*u+.39*v,h+.019,.59*v-.39*u,.69)
+  for(let i=0;i<3;i++)I.push(j+i,tip,j+(i+1)%3)
+  I.push(j,j+1,spur)
+ }
 }
 function finishForks8(){
  const f=sc.userData.limbs8
- if(f){facets(f.P,f.C,f.I);delete sc.userData.limbs8}
+ if(!f)return
+ const tree=facets(f.P,f.C,f.I),uv=new Float32Array(f.P.length*2/3)
+ for(let i=0,j=0;i<f.P.length;i+=3){
+  // Turn the resident wood grain up the trunk.
+  uv[j++]=f.P[i+1]*.46
+  uv[j++]=f.P[i]*1.37+f.P[i+2]*.96
+ }
+ tree.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
+ stampMaterial(tree.material,7)
+ tree.castShadow=true
+ delete sc.userData.limbs8
 }
 // Continuous longitudinal and transverse coordinates used by terrain, props and feet.
 let valley,waterway,coast,climb,bend,site,trailLength=46,focusDistance,walkPhase=0,viewYaw=0,viewPitch=0,travel=0
@@ -196,16 +230,15 @@ function sculptRock(x,y,z,w,h,d,c,sharp=false){
  },false,coast||site.model==='falls'?15:3)
 }
 function fir(x,y,z,h,autumn=false){
- if(gl&&h>3)forks8(x,y,z,h)
+ const branch=forks8(x,y,z,h)
  const spread=.94+.123*Math.sin(.87*x+.73*z)
  const conifer=!night&&!autumn&&(valley?Math.sin(x*2.57+z)<.54:Math.sin(x+.36*z)<-.46)
  const type=night?3:autumn?1:conifer?4:0
- cyl(0x574537,x,y+h*.29,z,h*.026,h*.58,.42,7)
  for(let k=0;k<4;k++){
   const a=k*2.4+x,b=(.435+.121*k)*h
   const reach=conifer?.15-k*.035:.173*spread
   const dx=h*reach*Math.sin(a),dz=h*reach*Math.cos(a)
-  box(0x423725,x+dx*.45,y+b-.1*h,z+dz*.45,.028*h,.29*h,.027*h,null,false,0,a,-.71)
+  branch(dx,b,dz)
   canopy(x+dx,y+b,z+dz,h*(conifer?.62-.107*k:.55-.026*k)*spread,h*(conifer?.52:.46),type,k%3)
  }
 }
@@ -1033,14 +1066,18 @@ function vergeDetail(){
  const P=[],C=[],I=[],tint=new T.Color()
  let r=49217;const noise=()=>((r=r*16807%2147483647)/2147483647)
  for(let side of [-1,1])for(let k=0;k<(gl?278:108);k++){
-  const z=11+noise()*50,x=curve(z)+side*(3.57+noise()*1.99),h=rolling(x,z),size=.18+noise()*.38
+  const z=11+noise()*50,x=curve(z)+side*(3.57+noise()*1.99),size=.18+noise()*.38
   if(reserved23(x,z,.47))continue
   for(let j=0;j<6;j++){
-   const X=x+.35*noise(),Z=z+.27*noise(),u=.024+noise()*.038,height=size*(.53+.53*noise()),a=X+noise()*.31-.14,b=Z+noise()*.22
+   // A tuft fans from a shared root. Resample each blade on steep slopes.
+   const a=j*2.4+z+.48*noise(),r=.14*noise(),dx=Math.sin(a),dz=Math.cos(a)
+   const X=x+r*dx,Z=z+r*dz,h=rolling(X,Z)-.044
+   const width=.017+.024*noise(),lean=size*(.17+.48*noise()),height=size*(.45+.58*noise())
    const V=P.length/3
-   P.push(X-u,h-.028,Z,X+u,h-.028,Z,a,h+height,b)
-   tint.set(j%3===0?0x7b8648:0x697845).multiplyScalar(.85+noise()*.39)
-   for(let f of [.42,.57,1.74])C.push(tint.r*f,tint.g*f,tint.b*f)
+   P.push(X-width*dz,h,Z+width*dx,X+width*dz,h,Z-width*dx,
+    X+lean*dx+.044,h+height,Z+lean*dz)
+   tint.set(noise()<.19?0x989057:0x66723f).multiplyScalar(.73+noise()*.52)
+   for(let f of [.38,.61,1.46])C.push(tint.r*f,tint.g*f,tint.b*f)
    I.push(V,V+1,V+2)
   }
  }

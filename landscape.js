@@ -1099,7 +1099,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={meter:'KW-M1',webPatch:'X6',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
+   report8={meter:'KW-M1',webPatch:'W9',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
@@ -1330,6 +1330,9 @@ function renderer8(canvas){
  const opts={alpha:true,antialias:!mobileView(),preserveDrawingBuffer:true,powerPreference:'high-performance'}
  if(!canvas.getContext('webgl2',opts))return
  const r=new T.WebGLRenderer({...opts,canvas})
+ // In-shader highlight roll-off, no extra pass, texture or framebuffer.
+ r.toneMapping=T.ACESFilmicToneMapping
+ r.toneMappingExposure=.94
  canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault();lost8=true
   if(document.getElementById('recover8'))return
@@ -1899,6 +1902,63 @@ function flakes23(w,h,pv){
   }
  }
 }
+// KW-W9. A small, temporary list of the supports beside the path.
+// Bake only contact occlusion. Directional light and weather remain live.
+function contactW9(world){
+ const strips=[],rows=new Map()
+ for(const o of world.children){
+  const surface=o.userData.surface
+  if(surface===2||surface===10||surface===12||surface===19){
+   if(o.geometry?.attributes.color)strips.push(o)
+   continue
+  }
+  if(!o.isInstancedMesh||o.material?.isMeshBasicMaterial)continue
+  const m=o.instanceMatrix.array
+  for(let i=0;i<o.count*16;i+=16){
+   const x=m[i+12],y=m[i+13],z=m[i+14],h=Math.abs(m[i+5])
+   if(h<.43||h>14||Math.abs(x)>9.5||z<0||z>76)continue
+   const w=Math.max(Math.abs(m[i])+Math.abs(m[i+8]),Math.abs(m[i+2])+Math.abs(m[i+10]))
+   if(w<.038||w>2.25||w>h*1.18)continue
+   const foot=y-h*.5,r=Math.min(1.88,.51+.13*h+.69*w)
+   const base={x,z,foot,inv:1/(r*r)}
+   for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++){
+    let row=rows.get(j)
+    if(!row)rows.set(j,row=[])
+    row.push(base)
+   }
+  }
+ }
+ let count=0
+ for(const o of strips){
+  const {position:p,color:c}=o.geometry.attributes
+  const quad=!gl&&o.geometry.index?.array
+  const ink=quad?new Float32Array(p.count):null
+  for(let i=0;i<p.count;i++){
+   const z=p.getZ(i),row=rows.get(Math.floor(z))
+   if(!row)continue
+   const x=p.getX(i),y=p.getY(i)
+   let cover=0
+   for(const b of row){
+    const dx=x-b.x,dz=z-b.z,dy=y-b.foot
+    const v=1-(dx*dx+dz*dz+dy*dy*1.6)*b.inv
+    if(v>0)cover+=v*v
+   }
+   if(cover>0){
+    const s=.43*cover/(.68+cover)
+    if(ink)ink[i]=s
+    else c.setXYZ(i,c.getX(i)*(1-s),c.getY(i)*(1-.93*s),c.getZ(i)*(1-.78*s))
+    count++
+   }
+  }
+  // The software path samples one corner of each quad; combine its
+  // four contacts so the centre seam cannot bias illumination.
+  if(ink)for(let i=0;i<quad.length;i+=6){
+   const j=quad[i],s=(ink[j]+ink[quad[i+1]]+ink[quad[i+2]]+ink[quad[i+5]])*.25
+   if(s)c.setXYZ(j,c.getX(j)*(1-s),c.getY(j)*(1-.93*s),c.getZ(j)*(1-.78*s))
+  }
+ }
+ world.userData.contactW9=count
+}
 function air8(world,camera){
  const [season,skyMode,light]=climate8,progress=light===4?journey23(camera):0
  const baseKey=climate8.join(),key=baseKey+'/'+progress
@@ -1906,6 +1966,7 @@ function air8(world,camera){
  if(!a){
   const sun=world.children.find(o=>o.isDirectionalLight),hemi=world.children.find(o=>o.isHemisphereLight)
   if(!sun||!hemi||!world.fog)return
+  contactW9(world)
   a=world.userData.air8={sun,hemi,sun0:sun.color.clone(),h0:hemi.color.clone(),fog:world.fog.clone(),power:sun.intensity,base:hemi.intensity}
  }
  const {sun,hemi}=a
@@ -1916,6 +1977,7 @@ function air8(world,camera){
   const fog=world.fog
   fog.density=[a.fog.density,.032,.018,.021][skyMode]
   fog.color.copy(a.fog.color)
+  if(!skyMode)fog.density*=.86
   sun.color.copy(a.sun0);hemi.color.copy(a.h0)
   if(cycle){sun.color.copy(cycle.sun);fog.color.copy(cycle.fog);hemi.color.copy(cycle.sky)}
   else if(light){sun.color.set([0,0xffefd0,0xffa061,0x95baff][light]);fog.color.set([0,0xd4ebec,0xfdb08c,0x273855][light]);hemi.color.set([0,0xf7fcff,0xffd6ae,0x829ee7][light])}
@@ -1929,6 +1991,25 @@ function air8(world,camera){
   }
   sun.intensity=(cycle?.power??[a.power,2.45,1.96,.91][light])*[1,.65,.42,.66][skyMode]
   hemi.intensity=cycle?.base??[a.base,1.85,1.58,.76][light]
+  // Balance warm directional light against a cooler sky and a darker
+  // ground bounce. Derive each change from the original scene colours.
+  a.groundW9??=hemi.groundColor.clone()
+  const coverW9=skyMode===2?.85:skyMode?.65:0
+  const duskW9=Math.max(0,Math.min(1,(1.44-hemi.intensity)*1.64))
+  hemi.groundColor.copy(a.groundW9).multiplyScalar(.62+.12*coverW9+.09*duskW9)
+  hemi.color.r*=.88+.07*coverW9
+  hemi.color.g*=.965
+  hemi.intensity*=.96+.09*coverW9
+  sun.intensity*=1.06-.05*coverW9
+  // The software renderer uses the same sun direction and selected
+  // colours. Cache the lighting coefficients per sky state, not per pixel.
+  const fillW9=.365+.075*coverW9
+  const strengthW9=.81-.43*coverW9
+  a.keyW9=[
+   fillW9*(.58+.39*hemi.color.r),fillW9*(.73+.29*hemi.color.g),fillW9*(.95+.27*hemi.color.b),
+   strengthW9*(.82+.28*sun.color.r),strengthW9*(.68+.35*sun.color.g),strengthW9*(.62+.37*sun.color.b)
+  ]
+  a.exposureW9=.94+.12*duskW9+.04*coverW9
   // Limit expensive shadow-map redraws while colours change continuously.
   const phase=cycle?Math.floor(progress/20):-1-light
   if(a.shadowPhase!==phase){
@@ -1948,6 +2029,7 @@ function air8(world,camera){
   if(gl&&a.baseKey!==baseKey)gl.shadowMap.needsUpdate=true
   a.baseKey=baseKey
  }
+ if(gl&&gl.toneMappingExposure!==a.exposureW9)gl.toneMappingExposure=a.exposureW9
  const skyObj=capital6?sky:skyLayer
  if(skyObj){
   const filter=['','brightness(1.2) saturate(.86)','sepia(.6) saturate(1.5)','brightness(.34) hue-rotate(18deg)',a.cycle?.filter][light]+(skyMode?' grayscale(.55)':'')
@@ -1990,7 +2072,7 @@ function fieldMeterW6(){
   const segments=intervals.slice(0,Math.min(180,Math.floor(durationMs/10000)+1))
   const manualMs=segments.reduce((a,s)=>a+s.manualMs,0),manualFrames=segments.reduce((a,s)=>a+s.manualFrames,0)
   const manualFps=manualMs>0?manualFrames*1000/manualMs:null
-  report={measurement:'actual-walk',webPatch:'X6',...source,complete,reason,durationMs,wallMs,
+  report={measurement:'actual-walk',webPatch:'W9',...source,complete,reason,durationMs,wallMs,
      startedAtMs:startWall,capturedAtMs:startWall+wallMs,platform:/iPhone/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'other',
      startup:typeof loadSummaryM1==='function'?loadSummaryM1():null,
      draws:all,movingMs:moved,maxDrawGapMs:maxGap,manualMs,manualFrames,manualFps,segments,
@@ -2148,7 +2230,7 @@ function buildSurface(k,src,backend='both'){
  let mean=0
  for(let i=0,p=0;i<65536;i++,p+=4){const v=(src[p]*3+src[p+1]*4+src[p+2])>>3;mean+=v;values[i]=v}
  mean/=65536
- const amp=[.96,.83,.84,.84,.99,.9,.97,.97,1,.84,.78,.87,1,.89,.86,.84][k]
+ const amp=[.80,.79,.82,.84,.83,.84,.92,.91,1,1.08,.78,.87,1,.89,.86,.84][k]
  for(let i=0;i<65536;i++)values[i]=Math.max(46,Math.min(238,135+(values[i]-mean)*amp*147/Math.max(80,mean)))
  levels.push(values)
  if(backend!=='gpu')for(let n=256;n>16;n/=2){
@@ -2272,9 +2354,12 @@ function stampMaterial(m,index){
   // The WebGL path retains its upload pixels for context restoration.
   // Reuse this buffer instead of keeping an additional decoded RGBA copy.
   const out=tile.backend==='gpu'?new Uint8Array(src.buffer,src.byteOffset,src.length):new Uint8Array(src.length)
+  // Keep more of the stone and timber's original chroma. The rain,
+  // roughness and grain shaders use this same sample and UV transform.
+  const chroma=[.67,.61,.64,.46,.65,.63,.58,.68,.55,.53,.46,.46,.17,.17,.17,.17][index]
   for(let k=0;k<65536;k++){
    const p=k*4,mean=(src[p]+src[p+1]+src[p+2])/3
-   for(let j=0;j<3;j++)out[p+j]=Math.max(22,Math.min(255,182+(levels[0][k]-135)*1.11+(src[p+j]-mean)*(index>=12?.17:.46)))
+   for(let j=0;j<3;j++)out[p+j]=Math.max(22,Math.min(255,182+(levels[0][k]-135)*1.11+(src[p+j]-mean)*chroma))
    out[p+3]=255
   }
   tex=new T.DataTexture(out,256,256,T.RGBAFormat)
@@ -2289,16 +2374,23 @@ function stampMaterial(m,index){
  m.roughness=[.78,.66,.93,.93,.84,.83,.82,.65,.58,.94,.23,.21,.6,.82,.58,.95][index]
  if(m.isMeshStandardMaterial){
   m.metalness=index===10?.27:index===11?.16:0
-  if(index!==10&&index!==11&&budget.tier>0){m.bumpMap=tex;m.bumpScale=[.024,.014,.032,.018,.088,.095,.033,.012,.04,.013,0,.08,.004,.002,.003,.022][index]}
+  if(index!==10&&index!==11&&budget.tier>0){m.bumpMap=tex;m.bumpScale=[.031,.018,.037,.018,.073,.081,.037,.017,.035,.015,0,.08,.004,.002,.003,.022][index]}
   // Preserve porous stone and timber grain under glancing light. A single
   // shared linear-space texture is derived per material, never per object.
   if(budget.tier>0&&[0,1,4,5,6,7,8].includes(index)){
    if(!tex.userData.micro22){
     const luminance=surfaceTiles[index].levels[0],rg=new Uint8Array(128*128*2)
+    // Diffuse colour is not a height map. Add a local roughness term
+    // from the existing four samples. Worn flat tops catch the light
+    // while pitted areas remain diffuse, independent of their hue.
+    const polished=index===1||index===7||index===8
     for(let y=0;y<128;y++)for(let x=0;x<128;x++){
      const i=y*512+2*x
-     const value=(luminance[i]+luminance[i+1]+luminance[i+256]+luminance[i+257])*.25
-     rg[(y*128+x)*2+1]=Math.min(255,Math.max(110,218+(135-value)*.86))
+     const a=luminance[i],b=luminance[i+1],c=luminance[i+256],d=luminance[i+257]
+     const value=(a+b+c+d)*.25
+     const relief=Math.min(41,.39*(Math.abs(a-d)+Math.abs(b-c)))
+     const grain=(polished?186:200)+relief+(135-value)*(polished?.61:.71)
+     rg[(y*128+x)*2+1]=Math.min(255,Math.max(124,grain))
     }
     // Three uses the green channel for roughness, so supply RG data.
     const rough=new T.DataTexture(rg,128,128,T.RGFormat)
@@ -2315,14 +2407,60 @@ function stampMaterial(m,index){
  m.needsUpdate=true
  return m
 }
+// W9. Cut individual boards and flagstones from the existing atlas.
+// Respect model joints instead of drawing a second seam through each slab.
+// CPU and WebGL read this same UV buffer. Never advance the game's RNG.
+function pavingCutsW9(g,wood){
+ const p=g.attributes.position,n=p.count,index=g.index?.count
+ const piece=index===n*1.5?4:index===n*3?12:0
+ if(!piece||n%piece!==0||!n)return false
+ const uv=new Float32Array(2*n)
+ const stones=[[72,7,247,78],[11,93,145,162],[114,177,248,249],[7,177,97,249],[162,93,248,162]]
+ const boards=[5,50,93,138,183]
+ for(let a=0;a<n;a+=piece){
+  // Integer mixing is stable on mobile and requires no per-frame work.
+  const h=Math.imul(0x9e3779b1,a+11)>>>0,q=(h>>>8&255)/255
+  const u=(h>>>16&255)/255,v=(h>>>24)/255
+  let left,right,top,bottom
+  if(wood){
+   top=boards[(h>>>8)%5]+v*3;bottom=top+30
+   left=10+u*54;right=248-q*49
+  }else if(piece===12){
+   // The 3 x 2 m city apron spans several stone courses. Keep their full
+   // texel density and phase the running bond from one apron to the next.
+   left=u*256;right=left+256;top=0;bottom=256
+  }else{
+   const r=stones[(h>>>9)%5]
+   left=r[0]+u*4;right=r[2]-q*5;top=r[1]+v*3;bottom=r[3]-u*2
+  }
+  const flip=h&128,reverse=h&256
+  const longZ=piece===4&&!wood&&Math.abs(p.getZ(a+1)-p.getZ(a))>Math.abs(p.getX(a+3)-p.getX(a))
+  for(let k=0;k<piece;k++){
+   const x=piece===4?(k>=2?1:0):(k%4)/3
+   const z=piece===4?(k===1||k===2?1:0):Math.floor(k/4)*.5
+   const u0=longZ?z:x,v0=longZ?x:z
+   uv[2*(a+k)]=(left+(right-left)*(flip?1-u0:u0))/256
+   uv[2*(a+k)+1]=1-(top+(bottom-top)*(reverse?1-v0:v0))/256
+  }
+ }
+ g.setAttribute('uv',new T.BufferAttribute(uv,2))
+ return true
+}
 function planarUV(geometry,kind,scale){
+ if(((kind===0&&scale===.36)||(kind===1&&scale===.43))&&pavingCutsW9(geometry,kind===1))return
  const p=geometry.attributes.position,n=geometry.attributes.normal,uv=[]
  for(let j=0;j<p.count;j++){
   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),wall=kind===4||kind===5||kind===8
-  if(kind===4||kind===5){
+  if(kind===2||kind===9){
+   // Continuous wet pavement and gravel have no fabricated joints. Warp
+   // the entire UV field gently, so identical boundary positions coincide.
+   const a=.078*Math.sin(.79*z+.23*x),b=.112*Math.sin(.42*x-.61*z)
+   uv.push((x+.172*z)*scale+a,(z-.21*x)*scale+b)
+  }else if(kind===4||kind===5){
    // Oblique bedding follows the cliff, with irregular mineral seams.
-   const vein=.065*Math.sin(.81*x+.4*z)+.022*Math.sin(3.7*z-1.9*y)
-   uv.push((x+z*.73+.14*y)*scale,(y*1.34+.19*x-.25*z+vein)*scale)
+   const vein=.14*Math.sin(.81*x+.4*z)+.051*Math.sin(3.7*z-1.9*y)
+   const seam=.094*Math.sin(.51*z+.9*y+.59*x)
+   uv.push((x+z*.73+.14*y)*scale+seam,(y*1.34+.19*x-.25*z+vein)*scale)
   }else if(wall)uv.push((x+z*.63)*scale,(y-z*.21)*scale)
   else uv.push((x+.08*y)*scale,z*scale*(kind===11?1.8:1))
  }

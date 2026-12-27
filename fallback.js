@@ -110,17 +110,20 @@ function raster(a,b,c,color,w,h,texture){
  }
 }
 // Tabulate the sRGB transfer once. Avoid three power functions per triangle.
-const transfer7=Uint8Array.from({length:8193},(_,k)=>{
- const c=k/8192
+const transfer7=Uint8Array.from({length:16385},(_,k)=>{
+ // Soft shoulder before 8-bit conversion leaves headroom for the
+ // software renderer's existing detail and grain modulation.
+ const x=k/8192,c=x<.57?x+.0028*(1-x/.57):.57+(x-.57)*.43/x
  return Math.round(255*(c<.0031308?c*12.92:1.055*Math.pow(c,.41666)-.055))
 })
-const channel7=c=>transfer7[Math.min(8192,Math.max(0,Math.round(8192*c)))]
+const channel7=c=>transfer7[Math.min(16384,Math.max(0,Math.round(8192*c)))]
 function painter(){
  const w=cv.width,h=cv.height,pv=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),world=new T.Matrix4(),m=new T.Matrix4(),col=new T.Color(),normal=v(0,0,0),sun=v(-.6,.76,-.23),fog=sc.fog.color
  if(!frame||frame.width!==w||frame.height!==h){frame=ctx.createImageData(w,h);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(w*h)}
  const key=sc.userData.air8?.sun
  if(key)sun.subVectors(key.position,key.target.position).normalize()
  const density=sc.fog.density||.008
+ const keyW9=sc.userData.air8?.keyW9||[.34,.37,.42,.86,.79,.73],gainW9=night?.61:1
  pixels.fill(0);depth.fill(0);sc.updateMatrixWorld()
  const frustum=new T.Frustum().setFromProjectionMatrix(pv),bound=new T.Sphere(),tint=new T.Color()
  const norm25=new T.Matrix3()
@@ -196,13 +199,20 @@ function painter(){
  const a=pts[id],b=pts[ib],c=pts[ic]
  if(!cut&&(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])>=0&&obj.material.side!==T.DoubleSide)continue
  const z=(a[2]+b[2]+c[2])/3
- const dot=normal.fromBufferAttribute(n,id).applyNormalMatrix(norm25).dot(sun)
- const light=obj.material.isMeshBasicMaterial?1:(.48+.73*Math.max(0,obj.material.side===T.DoubleSide?Math.abs(dot):dot))*(night?.54:1)
  if(rgb)tint.fromBufferAttribute(rgb,id);else tint.copy(col)
- if(!obj.material.isMeshBasicMaterial){const warmth=Math.max(0,dot)
-  tint.r*=.96+.13*warmth;tint.b*=1.08-.14*warmth}
+ if(!obj.material.isMeshBasicMaterial){
+  normal.fromBufferAttribute(n,id).applyNormalMatrix(norm25)
+  // A two-sided surface receives the key on the visible face. An
+  // absolute dot product would also light its sheltered side.
+  if(obj.material.side===T.DoubleSide&&(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])>=0)normal.negate()
+  const nSunW9=Math.max(0,normal.dot(sun))
+  const nSkyW9=.93+.21*normal.y
+  tint.r*=gainW9*(keyW9[0]*nSkyW9+keyW9[3]*nSunW9)
+  tint.g*=gainW9*(keyW9[1]*nSkyW9+keyW9[4]*nSunW9)
+  tint.b*=gainW9*(keyW9[2]*nSkyW9+keyW9[5]*nSunW9)
+ }
  const mist=z*z*density*density
- tint.multiplyScalar(light).lerp(fog,Math.min(.94,mist/(1+.65*mist)))
+ tint.lerp(fog,Math.min(.94,mist/(1+.65*mist)))
  const color=0xff000000|(channel7(tint.b)<<16)|(channel7(tint.g)<<8)|channel7(tint.r)
  if(!cut)raster(a,b,c,color,w,h,activeTexture)
  else{
@@ -225,11 +235,11 @@ function canopy(x,y,z,w,h,theme,variant=0){
   let n=theme===5?96:192,buf=new Uint8Array(n*n*4),seed=3789+variant*419
   const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
   const palettes=[
-   [0x182e24,0x25462e,0x426233,0x638044,0x9aa756],
+   [0x1b2b1d,0x334327,0x536735,0x788d45,0xb2bd65],
    [0x47251b,0x87381c,0xb55221,0xd9842f,0xffbb43],
-   [0x653e43,0xb96271,0xe796a3,0xffc5c2,0xffece2],
+   [0x594245,0x96696c,0xd29ca4,0xf8d5d4,0xfff6ee],
    [0x091a23,0x112f36,0x103636,0x26504f,0x56705a],
-   [0x0e2c2b,0x144937,0x276447,0x497b4a,0x91ad5c],
+   [0x152624,0x253a2d,0x39573c,0x5d7941,0x96a957],
    [0xffb458]
   ][theme]
   function paint(u,v,r,c,lum){
@@ -245,32 +255,29 @@ function canopy(x,y,z,w,h,theme,variant=0){
     buf[a]=255;buf[a+1]=180;buf[a+2]=76;buf[a+3]=Math.round(136*(1-r)**3)
    }
   }else{
-   // KW-X4. Separate sheets of needles from flowering, open and rounded
-   // deciduous sprays. Preserve transparent sky gaps at the branch tips.
+   // KW-W9. Each shoot carries its own leaf groups and shadow.
+   // The open spaces between neighbouring shoots survive mip filtering.
    const buds=[],spruce=theme===4,flower=theme===2
-   const tilt=(variant-1)*.13
-   for(let j=0;j<(spruce?42:46);j++){
-    const a=j*2.4,d=Math.sqrt(rnd())
-    let cx,cy,r
-    if(spruce){
-     const tier=Math.floor(j/7),side=((j%7)-3)/3
-     cx=96+side*(65-8.3*tier)+rnd()*7-3.5+tilt*(tier-2)*18
-     cy=57+19*tier+(1-Math.abs(side))*17+rnd()*7
-     r=(15+9*rnd())*(1-.041*tier)
-    }else{
-     const lobe=1+.117*Math.sin(5*a+variant)
-     cy=101+Math.cos(a)*d*(flower?49:56)*lobe
-     cx=96+Math.sin(a)*d*(flower?65:58)*lobe+(cy-96)*tilt
-     r=11+16*rnd()
-    }
-    buds.push({cx,cy,r})
-    const steps=32
-    for(let k=0;k<=steps;k++){
-     const t=k/steps
-     paint(96+(cx-96)*t+Math.sin(t*3.1)*(cx-96)*.087,34+(cy-34)*t,1.63-.96*t,0x433a2a,theme===3?.5:1)
+   const tilt=(variant-1)*.12
+   for(let j=0;j<(spruce?11:12);j++){
+    const d=.68+.24*rnd(),a=(j+variant*.23)*2.4
+    const side=j%2?1:-1,level=Math.floor(j/2)
+    const dx=spruce?side*(67-8.3*level)*d:Math.sin(a)*d*(flower?65:60)
+    const y=spruce?60+level*19+rnd()*9:103+Math.cos(a)*d*57
+    for(let k=0;k<4;k++){
+     const t=.26+.23*k,u=96+dx*t+tilt*(y-92),v=(spruce?y+16:92)+(spruce?-16:y-92)*t
+     const r=(15+rnd()*9)*(1-.105*k)*(spruce?1-.055*level:1)
+     const cx=u+rnd()*13-6,cy=v+rnd()*15-7
+     buds.push({cx,cy,r,depth:rnd()*.22+.47*t+.001*cy})
+     if(k>0)continue
+     for(let i=0;i<=52;i++){
+      const p=i/52
+      paint(96+dx*p+tilt*(y-92)*p,84+(y-84)*p+Math.sin(p*3.14)*(spruce?6:3),
+       1.18-.71*p,0x413728,theme===3?.5:1)
+     }
     }
    }
-   buds.sort((a,b)=>a.cy-b.cy)
+   buds.sort((a,b)=>a.depth-b.depth)
    // Bake individual leaf facets once per shared texture. The front and
    // back halves catch different light, with a thin vein along the midrib.
    const stamps=[],needle=theme===4||theme===3
@@ -288,22 +295,29 @@ function canopy(x,y,z,w,h,theme,variant=0){
     }
     stamps.push(stamp)
    }
-   for(let {cx,cy,r} of buds){
-    const slope=(cx-96)*-.005
-    for(let k=0;k<132;k++){
-     const a=rnd()*6.283,d=Math.sqrt(rnd()),u=Math.sin(a)*d,v=Math.cos(a)*d
-     const x=Math.round(cx+u*r*1.08),y=Math.round(cy+v*r*(spruce?.62:1)-(spruce?Math.abs(u)*r*.21:0))
-     const f=.445+(cy-95)*.0043-.12*u+.22*v+.36*(rnd()-.5)+.058*Math.sin(11*u+v*6)
-     const c=palettes[Math.max(0,Math.min(4,Math.floor(f*5)))]
-     const size=Math.floor(rnd()*3)
-     const turn=Math.floor(8*(slope+.37*v+.44*u+.57*rnd()))&7
-     const stamp=stamps[size*8+turn],sun=.87+rnd()*.25-.12*d*d
-     for(let j=0;j<stamp.length;j+=3){
-      const xx=x+stamp[j],yy=y+stamp[j+1]
-      if(xx<0||xx>=n||yy<0||yy>=n)continue
-      const p=(yy*n+xx)*4,g=sun*stamp[j+2]
-      buf[p]=Math.min(255,(c>>16)*g);buf[p+1]=Math.min(255,((c>>8)&255)*g)
-      buf[p+2]=Math.min(255,(c&255)*g);buf[p+3]=255
+   for(let {cx,cy,r,depth} of buds){
+    const side=cx<96?-1:1
+    for(let l=0;l<12;l++){
+     const angle=l*2.4+variant,rho=Math.sqrt(rnd())*.88
+     const u=Math.sin(angle)*rho,v=Math.cos(angle)*rho
+     const X=cx+r*u*1.16,Y=cy+r*(spruce?.52*v-.36*u*side:v)
+     const light=.46+(cy-96)*.0034-.087*u+.17*v+.20*(rnd()-.5)+.13*(depth-.5)
+     for(let k=0;k<10;k++){
+      const jitter=rnd()*6.283,d=Math.sqrt(rnd())
+      const x=Math.round(X+Math.cos(jitter)*d*r*.36)
+      const y=Math.round(Y+Math.sin(jitter)*d*r*(spruce?.22:.34))
+      const f=light+.23*(rnd()-.5)+.12*Math.sin(jitter)*d
+      const c=palettes[Math.max(0,Math.min(4,Math.floor(f*5)))]
+      const size=Math.floor(rnd()*3)
+      const turn=Math.floor(8*((spruce?-.14*side:.27*u+.14*v)+.49*rnd()-.23))&7
+      const stamp=stamps[size*8+turn],sun=.85+rnd()*.27-.063*d*d
+      for(let j=0;j<stamp.length;j+=3){
+       const xx=x+stamp[j],yy=y+stamp[j+1]
+       if(xx<0||xx>=n||yy<0||yy>=n)continue
+       const p=(yy*n+xx)*4,g=sun*stamp[j+2]
+       buf[p]=Math.min(255,(c>>16)*g);buf[p+1]=Math.min(255,((c>>8)&255)*g)
+       buf[p+2]=Math.min(255,(c&255)*g);buf[p+3]=255
+      }
      }
     }
    }
