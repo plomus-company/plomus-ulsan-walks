@@ -25,6 +25,12 @@ function painter(){
  let g=obj.geometry,arr=g.attributes.position,n=g.attributes.normal,indices=g.index?.array,len=indices?.length||arr.count
  for(let k=0;k<(obj.isInstancedMesh?obj.count:1);k++){
  if(obj.isInstancedMesh){obj.getMatrixAt(k,world);obj.getColorAt(k,col)}else{world.copy(obj.matrixWorld);col.copy(obj.material.color)}
+ // Cull instances outside the view before transforming individual vertices.
+ if(obj.isInstancedMesh){
+  const e=world.elements,rad=Math.hypot(e[0],e[1],e[2],e[4],e[5],e[6],e[8],e[9],e[10])
+  pt.set(e[12],e[13],e[14],1).applyMatrix4(pv)
+  if(pt.w < -rad || Math.abs(pt.x)>pt.w+rad*(1+cam.projectionMatrix.elements[0]) || Math.abs(pt.y)>pt.w+rad*(1+cam.projectionMatrix.elements[5]))continue
+ }
  m.multiplyMatrices(pv,world)
  const pts=[]
  for(let j=0;j<arr.count;j++){pt.set(arr.getX(j),arr.getY(j),arr.getZ(j),1).applyMatrix4(m);pts.push([w*(.5+.5*pt.x/pt.w),h*(.5-.5*pt.y/pt.w),pt.w])}

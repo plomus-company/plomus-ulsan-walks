@@ -9,6 +9,10 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
  vm.runInNewContext(code+`
  for(let n=0;n<3;n++){
  const p=D.places[n];menu(n);tick(.1,0);play()
+ const initialView=panorama
+ $('#switch').click();assert.notEqual(panorama,initialView)
+ $('#switch').click();assert.equal(panorama,initialView)
+ $('#pause').click();tick(.1,100);assert.equal(z,44);$('#pause').click()
  for(let j=0;j<100&&mode==='walk';j++){
  let dest=coins.find((c,m)=>!taken[m]&&c.position.z<z)
  hold=dest&&Math.abs(x-dest.position.x)>.28?Math.sign(dest.position.x-x):0

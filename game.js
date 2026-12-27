@@ -13,9 +13,9 @@ function sheet(title,html,back){
  if(back)bind('close',back);$('#pop button')?.focus({preventScroll:true})
 }
 function menu(idx=i){
- mode='menu';i=idx;go=false;hold=0;keys={};taken=[false,false,false];scene(i);dirty=true;ui.className='menu'
- ui.innerHTML='<header><div class="brand"><span>✦</span> PLOMUS</div><nav>'+button('regions','전국 여행')+button('album','여권 '+count()+'/3')+'</nav></header><article><small>KOREA WALKS　 /　'+D.en+'</small><h1>'+D.name+' 한 바퀴</h1><p>'+D.tag+'</p></article><footer><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+(pics[n]?'✓ ':'')+times[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play','탐험 시작','gold')+'</footer>'
- D.places.forEach((p,n)=>bind('course'+n,()=>menu(n)));bind('play',play);bind('album',album);bind('regions',directory)
+ mode='menu';i=idx;go=false;hold=0;keys={};taken=[false,false,false];scene(i);dirty=true;ui.className='menu';if(sceneArt.length)cv.style.visibility='hidden'
+ ui.innerHTML='<div class="panorama" style="background-position:'+focusX[i]+'% center;background-image:url(./scenery-'+i+'.webp)" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+button('regions','전국 여행')+button('album','여권 '+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+' 한 바퀴</h1><p>'+D.tag+'</p></article><footer data-label="코스 선택　 /　 AI로 재구성한 풍경"><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+(pics[n]?'✓ ':'')+times[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play','탐험 시작','gold')+'</footer>'
+ D.places.forEach((p,n)=>{const b=$('#course'+n);b.style.setProperty?.('--photo','url(./scenery-'+n+'.webp)');b.setAttribute?.('aria-pressed',String(i===n));bind('course'+n,()=>menu(n))});bind('play',play);bind('album',album);bind('regions',directory)
 }
 function directory(){
  sheet('전국 여행','<p>지역마다 다른 코스가 열려요. 여권은 각 사이트의 이 브라우저에 저장됩니다.</p><div class="links">'+destinations.map(o=>o.slug===D.slug?'<b>'+o.name+'</b>':'<a href="'+o.url+'">'+o.name+'</a>').join('')+'</div><p>명소와 이동 경로를 게임용으로 재구성했습니다.</p><details><summary>관광 자료</summary>'+D.sources.map((url,n)=>'<a href="'+encodeURI(url)+'" target="_blank" rel="noopener noreferrer">자료 '+(n+1)+'</a> ').join('')+'</details>',()=>menu())
@@ -26,8 +26,9 @@ function album(){
  D.places.forEach((p,n)=>bind('a'+n,()=>{if(pics[n])download(n);else{menu(n);play()}}));bind('explore',directory)
 }
 function play(){
- mode='walk';ui.className='walk';taken=[false,false,false];go=true;hold=0;x=0;z=44;miss=false;dirty=true
- ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times[i]+'</small><strong>'+D.places[i].name+'</strong><progress value="0" max="30"></progress></div>'+button('home','홈')+'</header><footer><div id="message">좌우로 움직여 보석을 모으세요</div><div class="ctrl">'+button('left','왼쪽')+button('pause','멈춤')+button('right','오른쪽')+'</div></footer>'
+ mode='walk';cv.style.visibility='visible';ui.className='walk';taken=[false,false,false];go=true;hold=0;x=0;z=44;miss=false;dirty=true
+ ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times[i]+'</small><strong>'+D.places[i].name+'</strong><progress value="0" max="30"></progress></div>'+'<div class="modeBar">'+button('switch',panorama?'3D 모형':'풍경')+button('home','홈')+'</div>'+'</header><footer><div id="message">좌우로 움직여 보석을 모으세요</div><div class="ctrl">'+button('left','왼쪽')+button('pause','멈춤')+button('right','오른쪽')+'</div></footer>'
+ bind('switch',()=>{panorama=!panorama;$('#switch').textContent=panorama?'3D 모형':'풍경';dirty=true;if(gl)gl.shadowMap.needsUpdate=true})
  bind('pause',pause);bind('home',()=>menu())
  for(const [k,f] of [['left',-1],['right',1]]){
  const b=$('#'+k)
@@ -52,8 +53,11 @@ function snap(){
  const w=Math.min(cv.width,cv.height*1.5),h=w/1.5
  const bg=q.createLinearGradient(0,0,0,480)
  grad.forEach((k,n)=>bg.addColorStop(n/2,k));q.fillStyle=bg;q.fillRect(0,0,720,540)
- q.drawImage(cv,(cv.width-w)/2,(cv.height-h)/2,w,h,0,0,720,480);q.fillStyle='#fff9ee';q.fillRect(0,480,720,60)
- q.fillStyle='#143b49';q.font='bold 24px sans-serif';q.fillText(p.name,20,518,420);q.textAlign='right';q.font='bold 16px sans-serif';q.fillText('PLOMUS   /   '+D.en,700,518)
+ if(photoReady()){
+ const photo=sceneArt[i],scale=Math.max(720/photo.width,480/photo.height)
+ q.drawImage(photo,(720-photo.width*scale)*focusX[i]/100,(480-photo.height*scale)/2,photo.width*scale,photo.height*scale)
+ }else q.drawImage(cv,(cv.width-w)/2,(cv.height-h)/2,w,h,0,0,720,480);q.fillStyle='#fff9ee';q.fillRect(0,480,720,60)
+ q.fillStyle='#143b49';q.font='bold 24px sans-serif';q.fillText(p.name,20,518,420);q.textAlign='right';q.font='bold 16px sans-serif';q.fillText((photoReady()?'AI SCENE   /   ':'PLOMUS   /   ')+D.en,700,518)
  const pic=c.toDataURL('image/jpeg',.85)
  sheet('여행 퀴즈','<p>'+p.fact+'</p><h3>'+p.question+'</h3>'+p.answers.map((s,n)=>button('q'+n,s,'answer')).join('')+'<p id="feedback" role="status"></p>',()=>menu())
  p.answers.forEach((a,n)=>bind('q'+n,()=>{
@@ -77,6 +81,7 @@ function tick(dt,t){
  if(z<=14)cameraMode()
  }
  if(mode==='camera'){phase+=dt*2;$('#needle').style.left=(50+Math.sin(phase)*49)+'%'}
+ if(mode==='menu'&&sceneArt.length)return
  if(dirty||((mode==='walk'&&moving||spin.length&&mode==='menu')&&t-lastDraw>(gl?27:72))){
  render(clock,mode==='menu',mode!=='menu'&&mode!=='walk',x,z,moving);lastDraw=t;dirty=false
  }

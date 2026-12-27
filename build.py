@@ -32,3 +32,8 @@ page=template.replace('__TAG__',d['tag']).replace('__NAME__',d['name']).replace(
 (dest/'index.html').write_text(page)
 (dest/'sw.js').write_text(P('worker.js').read_text().replace('__REVISION__',slug+'-'+str(zlib.crc32(page.encode()))))
 print(slug,len(page),len(d['sources']))
+
+# Locally packaged artwork for this region, also available offline.
+for key,value in json.loads(P('assets/scenery.json').read_text()).items():
+ assert key in {f'scenery-{j}.webp' for j in range(4)}
+ (target/key).write_bytes(base64.b64decode(value,validate=True))

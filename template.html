@@ -21,4 +21,56 @@ section{width:min(100%,448px);padding:24px;background:#fffaf0;color:#153441;bord
 h2,h3{margin:0;letter-spacing:-.04em}h2{font-size:25px}h3{font-size:18px;line-height:1.48;margin:12px 0}section p{color:#365062}section button{background:#e5eeea;padding:10px 15px}section .gold,.answer{width:100%;margin-top:9px;border-radius:14px}section .gold{padding:12px}.entry{padding:13px 0;border-bottom:1px solid #d5dadd}.entry div{flex:1}.entry img,.entry i{width:66px;height:55px;object-fit:cover;border-radius:10px}.entry i{background:#cde4de;display:grid;place-items:center}.entry small{font-size:13px;color:#99522b}.links{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.links>*{display:grid;place-items:center;color:#093c3b;background:#e6eee7;padding:10px;border-radius:10px}.links b{background:#ffd066}summary{cursor:pointer}details a{display:inline-block;color:white;margin:4px}.photo{width:100%;max-height:32dvh;object-fit:contain;border-radius:14px;margin-top:14px}
 @media(max-width:760px) and (orientation:portrait){article{top:17%}h1{font-size:13vw}.menu footer{flex-direction:column}.rail{gap:6px}.rail button{padding:12px 8px;font-size:15px;word-break:normal}.rail small{font-size:13px}button.gold{min-height:50px;padding:10px 26px}.brand{font-size:13px;letter-spacing:.08em}header button{padding:9px 12px;min-height:40px;font-size:14px}nav,header{gap:5px}article small{font-size:12px}section{padding:17px}#ui.menu{background:linear-gradient(#0a2c49a1,transparent 54%,#12203c99)}.rail{width:100%}.ctrl button{padding:10px}.progress{padding:10px 13px}}
 @media(max-height:550px){#ui{padding-top:3vh;padding-bottom:4vh}article{top:22%}h1{font-size:9vh;margin:5px 0}article p,button,.rail button,button.gold{font-size:14px}.rail button,.ctrl button,button.gold{padding:9px 11px;min-height:42px;border-radius:13px}.rail small{margin-bottom:2px}header button{min-height:35px;padding:8px 12px}.walk footer{gap:5px}.progress,#message{padding:7px 12px}.rail,footer,nav{gap:5px}article small{font-size:12px}}
-</style><body><canvas></canvas><main id="ui"></main><script>/*GAME*/</script></body></html>
+#vista{position:fixed;inset:0 0 auto;height:100%;background-size:cover;background-position:center;pointer-events:none;mask-image:linear-gradient(#000 0 72%,transparent 100%)}
+body:has(.walk) canvas{filter:saturate(.87) contrast(1.05)}
+#ui.menu{background:linear-gradient(90deg,rgba(0,13,23,.68),rgba(0,12,18,.08) 69%),linear-gradient(0deg,#031017ed,transparent 40%,transparent 77%,#02162387);isolation:isolate}
+.menu .panorama{position:absolute;inset:0;background-position:50% 50%;background-size:cover;z-index:-2;background-color:#142a34}
+.menu .panorama:after{position:absolute;inset:0;content:"";background:inherit;background-image:linear-gradient(90deg,#05141bc2,transparent 72%),linear-gradient(0deg,#04121ae8,transparent 38%,transparent 77%,#04162480);background-color:transparent}
+.menu article{top:34%;text-shadow:0 2px 20px #05121b52}
+.menu h1{font:700 clamp(48px,6.8vw,110px)/1.18 system-ui;letter-spacing:-.075em;margin:12px 0}
+.menu article small{font-size:14px;letter-spacing:.24em;color:#ffe2a3;display:flex;align-items:center;gap:12px}
+.menu article small:before{content:"";width:34px;height:1px;background:currentColor}
+.menu article p{font-size:clamp(16px,1.45vw,23px);font-weight:500;letter-spacing:-.03em}
+.brand{gap:10px;font-weight:800;font-size:16px;text-shadow:0 1px 5px #0006}
+.brand svg{width:35px;height:35px;color:#ffd37a}
+.menu header button,.walk header button,.progress,#message,.ctrl button{background:#081c27b8;backdrop-filter:blur(14px);border:1px solid #fff4;border-radius:30px;font-size:15px}
+.progress{border-radius:16px}
+.menu footer{position:relative;gap:18px}
+.menu footer:before{content:attr(data-label);position:absolute;bottom:calc(100% + 14px);font-size:13px;color:#fffe;letter-spacing:.04em;text-shadow:0 1px 7px #000}
+.rail button{background-color:#152631;position:relative;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px #ffffff4d;min-height:96px;letter-spacing:-.035em;line-height:1.25;font-size:clamp(16px,1.45vw,25px);padding:16px 18px;border-radius:16px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;transition:box-shadow .2s}
+.rail button:before{content:"";position:absolute;inset:1px;z-index:-1;background:linear-gradient(20deg,#03151af5,#03111c55),var(--photo) center/cover;border-radius:inherit}
+.rail .selected{background:#ffdb8e;color:white;box-shadow:inset 0 0 0 1px #ffdb8e}
+.rail .selected:before{inset:2px;background:linear-gradient(12deg,#091611dc,transparent),var(--photo) center/cover}
+.rail small,.rail .selected small{font-size:14px;color:#ffe2a5;margin:0;font-weight:600}
+.rail .selected:after{content:"";position:absolute;right:13px;top:13px;width:8px;height:8px;border-radius:50%;background:#ffdb8e;box-shadow:0 0 0 4px #10171a80}
+button.gold{background:#ffda87;color:#211907;box-shadow:0 4px 16px #0002}
+#play{display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 4vw;letter-spacing:-.03em;font-weight:800}
+#play:before{content:"";width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid currentColor}
+.walk .ctrl button{border-radius:16px;font-size:17px}
+.walk #pause{background:#ffdc91;color:#191e23;border-color:transparent}
+.walk #message{border-radius:14px}.walk #snap{border-radius:100px}
+.modeBar{display:flex;gap:8px}
+#ui.walk:has(#snap):before{content:"";position:absolute;inset:20% 14% 27%;background:linear-gradient(white,white) left top,linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom,linear-gradient(white,white) right bottom;background-repeat:no-repeat;background-size:28px 2px,2px 28px;filter:drop-shadow(0 1px 3px #0006);pointer-events:none}
+@media(orientation:portrait){
+.menu .panorama:after{background-image:linear-gradient(#03101abd,#06141d48 36%,transparent 55%,#031018e8)}
+#ui.menu article{top:18%}.menu article small{font-size:12px}.menu h1{font-size:min(13vw,88px)}
+.menu footer{gap:12px}.menu footer:before{bottom:calc(100% + 10px);font-size:12px}
+.rail button{padding:12px 9px;font-size:clamp(14px,3.65vw,17px);min-height:102px;word-break:keep-all}
+.rail small,.rail .selected small{font-size:13px}
+.rail .selected:after{top:10px;right:10px;width:6px;height:6px}
+.menu header button,.walk header button{font-size:14px;padding:9px 11px}
+.menu header .brand{gap:6px;font-size:13px}.brand svg{width:27px;height:27px}
+.progress progress{width:min(130px,34vw)}.progress small{font-size:12px}.progress{max-width:49%;font-size:14px}
+#play{min-height:54px;padding:12px}
+}
+@media(max-width:365px){.menu header button,.walk header button{font-size:13px;padding:8px}.menu .brand{letter-spacing:.03em}.rail button{padding:9px 7px;font-size:14px;word-break:normal}.modeBar{gap:3px}}
+@media(max-height:550px){#ui.menu article{top:23%}.menu h1{font-size:9vh;margin:5px 0}.menu article small{font-size:12px}.menu article p{font-size:15px}.menu footer:before{bottom:calc(100% + 4px);font-size:12px}.menu footer{gap:8px}.rail button{min-height:66px;padding:10px;font-size:14px;gap:3px}.rail small,.rail .selected small{font-size:12px}#play{font-size:16px;padding:8px 16px}.rail .selected:after{width:6px;height:6px}.menu header button,.walk header button{padding:7px 13px;font-size:14px}.progress strong{font-size:14px}}
+
+#vista.finder{background-size:cover;isolation:isolate}
+#vista.finder:before{content:"";position:absolute;inset:0;backdrop-filter:blur(18px);background:#06162691}
+#vista.finder:after{content:"";position:absolute;width:min(94vw,83vh);aspect-ratio:1.5;top:46%;left:50%;transform:translate(-50%,-50%);background:inherit;background-image:inherit;background-position:inherit;background-size:cover;border:2px solid white;box-shadow:0 14px 38px #04122080}
+body:has(.finder[style*="block"]) #ui.walk:has(#snap):before{display:none}
+@media(max-height:550px){#vista.finder:after{width:66vh;top:44%}.walk:has(#snap) #message{font-size:12px;padding:4px 12px}.walk:has(#snap) .progress{display:none}.walk:has(#snap) header{justify-content:flex-end}.walk:has(#snap) footer{gap:3px}}
+@media(orientation:landscape){.walk:not(:has(#snap)) #message{position:absolute;top:5%;left:50%;transform:translateX(-50%);max-width:34vw;font-size:14px}}
+@media(max-width:620px) and (orientation:landscape){.walk:not(:has(#snap)) #message{position:static;transform:none;max-width:100%}}
+</style><body><div id="vista" aria-hidden="true"></div><canvas></canvas><main id="ui"></main><script>/*GAME*/</script></body></html>
