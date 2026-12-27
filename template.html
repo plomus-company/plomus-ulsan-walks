@@ -149,4 +149,12 @@ img.preview4{display:block;max-height:49dvh;max-width:100%;margin:14px auto 0;bo
 a.download4{display:block;text-align:center;background:var(--leaf);border-radius:12px;color:var(--pine)}
 .scenic #pop{z-index:8}.scenic section{width:min(94vw,580px)}.scenic section p{text-align:center;font-size:14px}
 @media(min-width:720px) and (max-height:550px){.scenic #pop section{display:flow-root;width:min(94vw,690px)}.scenic img.preview4{float:left;max-width:55%;margin-right:18px}.scenic #again4,.scenic a.download4{display:inline-block;width:38%;font-size:14px}}
+#quality5{font:650 14px/1.2 system-ui;color:#fff;letter-spacing:-.02em;border:1px solid #ffffff64;border-radius:34px;background:#0b242ed4;backdrop-filter:blur(12px);box-shadow:0 2px 8px #0012;padding:0 14px;min-height:40px;pointer-events:auto;white-space:nowrap;cursor:pointer}
+#quality5:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#c6f39a;margin-right:7px}
+.menu #quality5{position:absolute;bottom:calc(100% + 10px);right:0}
+body:not(.play) #ui>.intro~#quality5{z-index:2}
+body:not(.play) #ui>#quality5{position:absolute;right:5%;top:calc(max(4.5%,env(safe-area-inset-top)) + 64px);z-index:3}
+@media(max-width:720px){#quality5{min-height:36px;font-size:13px;padding:0 10px}.menu #quality5{bottom:calc(100% + 6px)}body:not(.play) #ui>#quality5{right:4vw;top:auto;bottom:calc(max(6%,env(safe-area-inset-bottom)) + 165px)}}
+@media(max-height:675px){body:not(.play) #ui>#quality5{top:auto;bottom:calc(6% + 130px)}}
+@media(max-height:520px) and (orientation:landscape){body:not(.play) #ui>#quality5{bottom:auto;top:20%;right:4%}#quality5{min-height:32px;font-size:12px}.menu #quality5{bottom:calc(100% + 3px)}}
 </style><body><div id="vista" aria-hidden="true"></div><canvas></canvas><main id="ui"></main><script>/*GAME*/</script></body></html>

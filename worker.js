@@ -1,7 +1,7 @@
 const root=self.registration.scope
 const prefix='plomus-walks-'+root+'::'
-const version=prefix+'field4-'+'__REVISION__'
-const paths=['index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png','icon.svg','scenery-0.webp','scenery-1.webp','scenery-2.webp'].map(p=>new URL(p,root).href)
+const version=prefix+'materials5-'+'__REVISION__'
+const paths=['index.html','surfaces.webp','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png','icon.svg','scenery-0.webp','scenery-1.webp','scenery-2.webp'].map(p=>new URL(p,root).href)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version)
  await cache.addAll(paths.map(url=>new Request(url,{cache:'reload'})))

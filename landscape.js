@@ -1,4 +1,196 @@
 import * as T from 'three'
+// One compressed package. Decode once, then keep the colour tiles shared across routes.
+// Index 0..15 = paving, deck, path, grass, granite, basalt, masonry, timber,
+// tile, stucco, glazing, water, ripstop, canvas, leather and moss.
+const surfaceTiles=[], textureCache=new Map()
+const budget={mode:0,tier:1,last:0,cost:0,slow:0,fast:0,cool:0}
+const mobileView=()=>Math.min(innerWidth,innerHeight)<780
+const surfaceBudgetKey='plomus.quality.v1'
+try{const n=Number(localStorage.getItem(surfaceBudgetKey));if(n===1||n===2){budget.mode=n;budget.tier=n===1?0:2}}catch{}
+function resolutionRatio(gpu,w,h){
+ const cap=(gpu?[425000,885000,1730000]:[131000,245000,465000])[budget.tier]
+ return Math.min(gpu?Math.min(devicePixelRatio,[1,1.5,2][budget.tier]):1,Math.sqrt(cap/(w*h)))
+}
+// Resolution steps have separate downgrade and recovery windows to avoid oscillation.
+function sampleBudget(now,ms){
+ const dt=now-budget.last;budget.last=now
+ if(budget.mode||dt>260||dt<=0||document.hidden)return
+ if(budget.cool>0){budget.cool--;return}
+ budget.cost=budget.cost*.84+ms*.16
+ const high=budget.cost>(gl?22:32)||dt>(gl?46:80),low=budget.cost<(gl?12:15)&&dt<(gl?29:64)
+ budget.slow=high?budget.slow+1:Math.max(0,budget.slow-1)
+ budget.fast=low?budget.fast+1:0
+ if((budget.slow>=7&&budget.tier>0)||(budget.fast>100&&budget.tier<2)){
+  budget.tier+=budget.slow>=7?-1:1;budget.cool=55;budget.fast=budget.slow=0;budget.rescale=true
+ }
+}
+function drawWithBudget(world,camera,drawScene){
+ if(budget.rescale){budget.rescale=false;resize()}
+ const start=typeof performance==='undefined'?0:performance.now()
+ prepareSurfaces(world,camera)
+ drawScene()
+ if(start)sampleBudget(start,performance.now()-start)
+}
+function qualityControl(button,languageIndex=0){
+ if(!button)return
+ const words=[['화질','자동','절전','높음'],['Quality','Auto','Eco','High'],['画質','自動','省電力','高'],['画质','自动','节能','高']][languageIndex]
+ const paint=()=>{button.textContent=words[0]+' · '+words[1+budget.mode];button.setAttribute?.('aria-label',button.textContent)}
+ button.onclick=()=>{
+  budget.mode=(budget.mode+1)%3;budget.tier=[1,0,2][budget.mode]
+  budget.fast=budget.slow=budget.last=budget.cool=0
+  try{localStorage.setItem(surfaceBudgetKey,String(budget.mode))}catch{}
+  resize();dirty=true;paint()
+ }
+ paint()
+}
+function buildSurface(k,src){
+ const values=new Uint8Array(65536),levels=[]
+ let mean=0
+ for(let i=0,p=0;i<65536;i++,p+=4){const v=(src[p]*3+src[p+1]*4+src[p+2])>>3;mean+=v;values[i]=v}
+ mean/=65536
+ const amp=[.96,.83,.84,.84,.99,.9,.97,.97,1,.84,.78,.87,1,.89,.86,.84][k]
+ for(let i=0;i<65536;i++)values[i]=Math.max(46,Math.min(238,135+(values[i]-mean)*amp*147/Math.max(80,mean)))
+ levels.push(values)
+ for(let n=256;n>16;n/=2){
+  const last=levels.at(-1),next=new Uint8Array(n*n/4)
+  for(let i=0;i<next.length;i++){
+   const j=(Math.floor(i/(n/2))*n+i%(n/2))*2
+   next[i]=(last[j]+last[j+1]+last[j+n]+last[j+n+1])>>2
+  }
+  levels.push(next)
+ }
+ return {src,mean,levels}
+}
+function readSurfaces(){
+ if(typeof Image==='undefined')return
+ const image=new Image()
+ image.onload=()=>{
+  const c=document.createElement('canvas');c.width=c.height=256
+  const q=c.getContext('2d',{willReadFrequently:true}),w=image.naturalWidth/4,h=image.naturalHeight/4
+  for(let k=0;k<16;k++){
+   q.drawImage(image,(k%4)*w+4,(k>>2)*h+4,w-8,h-8,0,0,256,256)
+   surfaceTiles[k]=buildSurface(k,q.getImageData(0,0,256,256).data)
+  }
+  dirty=true
+ }
+ image.src='./surfaces.webp'
+}
+function stampMaterial(m,index){
+ m.userData.sample=index
+ if(index<0||!gl||!surfaceTiles[index]||m.userData.bound)return m
+ let tex=textureCache.get(index)
+ if(!tex){
+  const {src,levels}=surfaceTiles[index],out=new Uint8Array(src.length)
+  for(let k=0;k<65536;k++){
+   const p=k*4,mean=(src[p]+src[p+1]+src[p+2])/3
+   for(let j=0;j<3;j++)out[p+j]=Math.max(22,Math.min(255,182+(levels[0][k]-135)*1.11+(src[p+j]-mean)*(index>=12?.17:.46)))
+   out[p+3]=255
+  }
+  tex=new T.DataTexture(out,256,256,T.RGBAFormat)
+  tex.flipY=true;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace
+  tex.userData.shared=true;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
+  tex.anisotropy=Math.min(gl.capabilities.getMaxAnisotropy(),mobileView()?2:4);tex.needsUpdate=true;textureCache.set(index,tex)
+ }
+ m.map=tex;m.userData.bound=true;m.color.multiplyScalar(1.93)
+ m.roughness=[.78,.66,.93,.93,.84,.83,.82,.65,.58,.94,.23,.21,.6,.82,.58,.95][index]
+ if(m.isMeshStandardMaterial){
+  m.metalness=index===10?.27:index===11?.16:0
+  if(index!==10){m.bumpMap=tex;m.bumpScale=[.024,.014,.032,.018,.088,.095,.033,.012,.04,.013,0,.08,.004,.002,.003,.022][index]}
+  if(index===10||index===11){m.emissive.set(index===10?0x192329:0x0d2831);m.emissiveIntensity=.45}
+ }
+ m.needsUpdate=true
+ return m
+}
+function planarUV(geometry,kind,scale){
+ const p=geometry.attributes.position,n=geometry.attributes.normal,uv=[]
+ for(let j=0;j<p.count;j++){
+  const x=p.getX(j),y=p.getY(j),z=p.getZ(j),wall=kind===4||kind===5||kind===8
+  if(wall)uv.push((x+z*.63)*scale,(y-z*.21)*scale)
+  else uv.push((x+.08*y)*scale,z*scale*(kind===11?1.8:1))
+ }
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+}
+function surfaceKind(geo,c,x,y,z,w,h,d,lit){
+ if(lit||!geo.attributes.uv)return -1
+ const width=Math.max(Math.abs(w),Math.abs(d))
+ if(geo.type==='CylinderGeometry')return w>.083&&h>.88?7:-1
+ if(geo.type!=='BoxGeometry')return -1
+ if(width>1.15&&h>.036&&h<.19&&width<12&&y<.18)return 0
+ if(width>1.7&&h>2.8&&h>width*1.16&&h>6.6)return 10
+ if(width>3&&h>1.9&&h<7&&c>0xbb946a)return 9
+ if(width>2.4&&h>.28&&h<2.8&&c>0x787467)return 6
+ if(width>.78&&h>.09&&c>0x543020&&c<0xb98557)return 7
+ if(h>1&&width>.7)return 9
+ return -1
+}
+// Draw foliage in one instanced batch per atlas tile, not one call per tuft.
+function groupCrowns(world){
+ const classes=new Map()
+ for(let s of world.children)if(s.isSprite&&s.material.map?.isDataTexture){
+  if(!classes.has(s.material))classes.set(s.material,[])
+  classes.get(s.material).push(s)
+ }
+ const batches=[]
+ for(const [m,items] of classes){
+  if(items.length<3)continue
+  const mat=new T.MeshBasicMaterial({map:m.map,transparent:m.transparent,alphaTest:m.alphaTest,depthWrite:m.depthWrite,blending:m.blending,side:T.DoubleSide})
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,items.length)
+  for(const item of items)world.remove(item)
+  world.add(mesh);batches.push({mesh,items});m.dispose()
+ }
+ world.userData.crownGroups=batches
+}
+const forestMatrix=new T.Matrix4(),forestView=new T.Matrix4(),forestFrustum=new T.Frustum(),forestSphere=new T.Sphere()
+function prepareSurfaces(world,camera){
+ if(!gl)return
+ if(!world.userData.crownGroups)groupCrowns(world)
+ if(surfaceTiles.length===16&&!world.userData.pbrReady){
+  world.traverse(o=>{let m=o.material;if(m?.userData?.sample>=0)stampMaterial(m,m.userData.sample)})
+  world.userData.pbrReady=true
+ }
+ if(world.userData.crownGroups.length){
+  camera.updateMatrixWorld()
+  forestFrustum.setFromProjectionMatrix(forestView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  for(let {items,mesh} of world.userData.crownGroups){
+   let n=0
+   for(let s of items){
+    forestSphere.center.copy(s.position);forestSphere.radius=Math.max(s.scale.x,s.scale.y)*.74
+    if(!forestFrustum.intersectsSphere(forestSphere))continue
+    if(!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&n%2===1&&s.id%2)continue
+    mesh.setMatrixAt(n++,forestMatrix.compose(s.position,camera.quaternion,s.scale))
+   }
+   mesh.count=n;mesh.frustumCulled=false;mesh.instanceMatrix.needsUpdate=true
+  }
+ }
+}
+// Only fuse rigid trim attached to the same joint. Leave swappable fabrics
+// and the articulated rig independent.
+function mergeAccessories(node){
+ const parts=node.children.filter(o=>o.isMesh&&o.material.userData.sample===-1&&!o.material.transparent)
+ if(parts.length>1){
+  const v=[],n=[],c=[],i=[]
+  for(let o of parts){
+   const g=o.geometry,p=g.attributes.position,nn=g.attributes.normal,offset=v.length/3,col=o.material.color
+   o.updateMatrix()
+   const a=new T.Vector3()
+   for(let j=0;j<p.count;j++){
+    a.fromBufferAttribute(p,j).applyMatrix4(o.matrix);v.push(a.x,a.y,a.z)
+    a.fromBufferAttribute(nn,j).transformDirection(o.matrix);n.push(a.x,a.y,a.z)
+    c.push(col.r,col.g,col.b)
+   }
+   for(let j=0;j<(g.index?.count||p.count);j++)i.push(offset+(g.index?g.index.getX(j):j))
+   node.remove(o);g.dispose()
+  }
+  const geo=new T.BufferGeometry()
+  for(let [key,arr] of [['position',v],['normal',n],['color',c]])geo.setAttribute(key,new T.Float32BufferAttribute(arr,3))
+  geo.setIndex(i)
+  const trim=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.67}))
+  trim.receiveShadow=true;node.add(trim)
+ }
+ for(let q of node.children)if(q.isGroup)mergeAccessories(q)
+}
+
+
 const cv=document.querySelector('canvas'),v=(...x)=>new T.Vector3(...x),cam=new T.PerspectiveCamera(51,1,.1,250)
 let gl,ctx,sc,night,dusk,player,coins,legs,arms,clock=0,seed,spin=[],base,acc,grad
 const pi=Math.PI,R=()=>((seed=seed*16807%2147483647)/2147483647),pick=a=>a[Math.floor(R()*a.length)]
@@ -6,7 +198,7 @@ try{if(cv.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:t
 if(!gl)ctx=cv.getContext('2d')
 function resize(){
  const w=innerWidth,h=innerHeight;cam.aspect=w/h
- let k=gl?Math.min(devicePixelRatio,1.65,Math.sqrt(1500000/(w*h))):Math.min(1,Math.sqrt(260000/(w*h)))
+ let k=resolutionRatio(!!gl,w,h)
  cv.width=Math.round(w*k);cv.height=Math.round(h*k)
  if(gl)gl.setSize(cv.width,cv.height,false)
 }
@@ -18,8 +210,8 @@ let batches
 function mesh(geo,c,x,y,z,w,h,d,group,lit,rx=0,ry=0,rz=0){
  let o=new T.Object3D;o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(rx,ry,rz);o.updateMatrix()
  if(!group){
- const key=geo.uuid+!!lit
- if(!batches.has(key))batches.set(key,{geo,lit,arr:[]})
+ const sample=surfaceKind(geo,c,x,y,z,w,h,d,lit),key=geo.uuid+!!lit+sample
+ if(!batches.has(key))batches.set(key,{geo,lit,sample,arr:[]})
  batches.get(key).arr.push([o.matrix,c]);return
  }
  let key=c+':'+!!lit

@@ -1,7 +1,7 @@
 // Software path for devices without WebGL2. Reject off-screen instances,
 // interpolate inverse depth and clip triangles crossing the near plane.
 let frame,depth,pixels
-function raster(a,b,c,color,w,h){
+function raster(a,b,c,color,w,h,texture){
  const ax=a[0],ay=a[1],bx=b[0],by=b[1],cx=c[0],cy=c[1]
  const dy1=by-cy,dy2=cy-ay,dx1=cx-bx,dx2=ax-cx,area=dy1*dx2+dx1*(ay-cy)
  if(Math.abs(area)<.07)return
@@ -9,12 +9,31 @@ function raster(a,b,c,color,w,h){
  const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(ay,by,cy)))
  if(x0>x1||y0>y1)return
  let du=dy1/area,dv=dy2/area,C=1/c[2],A=1/a[2]-C,B=1/b[2]-C
+ let buf,mask,sz,uc,ua,ub,vc,va,vb
+ if(texture){
+  const level=Math.min(4,Math.max(0,Math.floor(Math.log2(Math.max(1,(a[2]+b[2]+c[2])*.133)))+(budget.tier===0?1:0)))
+  buf=texture.levels[level];sz=256>>level;mask=sz-1
+  uc=c[3]*sz*C;ua=a[3]*sz/a[2]-uc;ub=b[3]*sz/b[2]-uc
+  vc=-c[4]*sz*C;va=-a[4]*sz/a[2]-vc;vb=-b[4]*sz/b[2]-vc
+ }
+ const red=color&255,green=(color>>8)&255,blue=(color>>16)&255
  for(let y=y0;y<=y1;y++){
   let u=du*(x0-cx)+dx1/area*(y-cy),q=dv*(x0-cx)+dx2/area*(y-cy),k=y*w+x0
   for(let x=x0;x<=x1;x++,k++,u+=du,q+=dv){
    if(u<-.000001||q<-.000001||u+q>1.000001)continue
    let d=u*A+q*B+C
-   if(d>depth[k]){depth[k]=d;pixels[k]=color}
+   if(d<=depth[k])continue
+   depth[k]=d
+   if(!texture){
+    if(color===-2){
+     const base=pixels[k]
+     if(base)pixels[k]=0xff000000|((base&255)*.69+5)|((((base>>8)&255)*.7+6)<<8)|((((base>>16)&255)*.73+8)<<16)
+    }else pixels[k]=color
+    continue
+   }
+   const u0=((u*ua+q*ub+uc)/d+8388608)&mask,v0=((u*va+q*vb+vc)/d+8388608)&mask
+   const f=(buf[v0*sz+u0]*3+118)>>2
+   pixels[k]=0xff000000|Math.min(255,red*f>>7)|(Math.min(255,green*f>>7)<<8)|(Math.min(255,blue*f>>7)<<16)
   }
  }
 }
@@ -25,21 +44,30 @@ function painter(){
  const frustum=new T.Frustum().setFromProjectionMatrix(pv),bound=new T.Sphere(),tint=new T.Color()
  const clip=(p,q)=>{
   const s=(.09-p[2])/(q[2]-p[2])
-  return [(p[0]*p[2]*(1-s)+q[0]*q[2]*s)/.09,(p[1]*p[2]*(1-s)+q[1]*q[2]*s)/.09,.09]
+  return [(p[0]*p[2]*(1-s)+q[0]*q[2]*s)/.09,(p[1]*p[2]*(1-s)+q[1]*q[2]*s)/.09,.09,p[3]+s*(q[3]-p[3]),p[4]+s*(q[4]-p[4])]
  }
  sc.traverseVisible(obj=>{
  if(!obj.isMesh)return
  const g=obj.geometry,arr=g.attributes.position,n=g.attributes.normal,rgb=g.attributes.color,indices=g.index?.array,len=indices?.length||arr.count
  if(!g.boundingSphere)g.computeBoundingSphere()
- const pts=g.userData.points??=Array.from({length:arr.count},()=>[0,0,0])
+ const pts=g.userData.points??=Array.from({length:arr.count},()=>[0,0,0,0,0])
+ const uv=g.attributes.uv,tx=uv&&surfaceTiles[obj.material.userData.sample]
+ const range=budget.tier===0?38:68
  for(let k=0;k<(obj.isInstancedMesh?obj.count:1);k++){
  if(obj.isInstancedMesh){obj.getMatrixAt(k,world);obj.getColorAt(k,col)}else{world.copy(obj.matrixWorld);col.copy(obj.material.color)}
  if(!frustum.intersectsSphere(bound.copy(g.boundingSphere).applyMatrix4(world)))continue
+ const delta=bound.center.distanceToSquared(cam.position)
+ if(!budget.tier&&obj.isInstancedMesh&&delta>1600&&bound.radius<.71)continue
+ if(obj.isInstancedMesh&&bound.radius*bound.radius*h*h<delta*(budget.tier===0?10:1.55))continue
+ const activeTexture=tx&&(delta<range*range||bound.radius>6)?tx:null
+ const M=world.elements
+ const sx=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.max(Math.abs(M[0]),Math.abs(M[8]))*.4)):1
+ const sy=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.abs(M[5])*.4)):1
  m.multiplyMatrices(pv,world)
  for(let j=0;j<arr.count;j++){
   pt.set(arr.getX(j),arr.getY(j),arr.getZ(j),1).applyMatrix4(m)
   const t=pts[j],d=pt.w||.0001
-  t[0]=w*(.5+.5*pt.x/d);t[1]=h*(.5-.5*pt.y/d);t[2]=d
+  t[0]=w*(.5+.5*pt.x/d);t[1]=h*(.5-.5*pt.y/d);t[2]=d;if(activeTexture){t[3]=uv.getX(j)*sx;t[4]=uv.getY(j)*sy}
  }
  for(let j=0;j<len;j+=3){
  const id=indices?indices[j]:j,a=pts[id],b=pts[indices?indices[j+1]:j+1],c=pts[indices?indices[j+2]:j+2]
@@ -51,19 +79,20 @@ function painter(){
  const dot=normal.fromBufferAttribute(n,id).transformDirection(world).dot(sun)
  const light=obj.material.isMeshBasicMaterial?1:(.48+.73*Math.max(0,obj.material.side===T.DoubleSide?Math.abs(dot):dot))*(night?.54:1)
  if(rgb)tint.fromBufferAttribute(rgb,id);else tint.copy(col)
+ if(!obj.material.isMeshBasicMaterial){tint.r*=1.04;tint.b*=.97}
  const hex=tint.multiplyScalar(light).lerp(fog,Math.min(.83,z*z*.000056)).getHex()
- const color=0xff000000|((hex&255)<<16)|(hex&65280)|(hex>>16)
- if(!cut)raster(a,b,c,color,w,h)
+ const color=obj.material.userData.shadowRig?-2:0xff000000|((hex&255)<<16)|(hex&65280)|(hex>>16)
+ if(!cut)raster(a,b,c,color,w,h,activeTexture)
  else{
   const poly=[]
   for(const [p,q] of [[a,b],[b,c],[c,a]]){
    if(p[2]>=.09)poly.push(p)
    if((p[2]>=.09)!==(q[2]>=.09))poly.push(clip(p,q))
   }
-  for(let t=2;t<poly.length;t++)raster(poly[0],poly[t-1],poly[t],color,w,h)
+  for(let t=2;t<poly.length;t++)raster(poly[0],poly[t-1],poly[t],color,w,h,activeTexture)
  }
  }} })
- foliagePixels(pv,w,h);finishPixels(w,h)
+ foliagePixels(pv,w,h);if(budget.tier>0)finishPixels(w,h)
  ctx.putImageData(frame,0,0)
 }
 

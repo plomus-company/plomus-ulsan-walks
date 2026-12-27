@@ -8,7 +8,17 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
  const setup={D,T,Math,Array,assert,console,document:dom,window:{addEventListener(){}},navigator:{},localStorage:{getItem(k){return ls[k]},setItem(k,x){ls[k]=x}},innerWidth:320,innerHeight:568,requestAnimationFrame(){}}
  vm.runInNewContext(code+`
  for(let n=0;n<3;n++){
- const p=D.places[n];menu(n);tick(.1,0);play()
+ const p=D.places[n];menu(n);tick(.1,0)
+ const area0=cv.width*cv.height
+ $('#quality5').click();assert.equal(budget.mode,1);assert(cv.width*cv.height<=area0)
+ $('#quality5').click();assert.equal(budget.mode,2);assert(cv.width*cv.height>=area0)
+ $('#quality5').click();assert.equal(budget.mode,0)
+ for(let k=1;k<21;k++)sampleBudget(k*90,70)
+ assert.equal(budget.tier,0)
+ for(let k=21;k<250;k++)sampleBudget(1800+(k-20)*32,9)
+ assert(budget.tier>=1)
+ budget.tier=1;budget.last=0;budget.rescale=false
+ play()
  const initialView=firstView
  $('#lens').click();assert(lensOpen&&firstView);assert(coins.every(o=>!o.visible))
  const here=z;keys.KeyW=true;stepWalk(.13);assert.equal(here,z)
@@ -16,7 +26,12 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
  $('#closeLens').click();assert(!lensOpen&&firstView===initialView&&lensZoom===1)
 
  assert.equal(typeof player.userData.stride,'function')
- assert(sc.children.some(a=>a.userData.surface===1))
+ assert(sc.children.some(a=>a.userData.surface===(waterway?21:1)))
+ assert(sc.children.some(a=>a.userData.surface===(waterway?2:valley?12:10)))
+ assert(sc.children.some(a=>a.material?.userData.sample>=0&&a.geometry.attributes.uv))
+ assert(player.children.some(a=>a.material?.userData.shadowRig))
+ sc.traverse(a=>{if(a.isMesh){a.geometry.computeBoundingSphere();assert(Number.isFinite(a.geometry.boundingSphere.radius))}})
+ 
  $('#switch').click();assert.notEqual(firstView,initialView);tick(.1,1)
  $('#switch').click();assert.equal(firstView,initialView)
  keys.KeyW=true;stepWalk(.12);keys.KeyW=false;assert(z<56)

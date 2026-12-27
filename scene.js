@@ -1,3 +1,44 @@
+// Ground projection follows the rig, including the lifted knee and swinging wrist.
+// The shadow uses one dynamic strip instead of re-rendering the entire shadow map.
+function travellingShadow(root,body,chest,head,legs){
+ const positions=new Float32Array(12*12),indices=[]
+ for(let i=0;i<12;i++){let b=i*4;indices.push(b,b+1,b+2,b+2,b+1,b+3)}
+ const g=new T.BufferGeometry(),a=new T.BufferAttribute(positions,3)
+ a.setUsage(T.DynamicDrawUsage);g.setAttribute('position',a);g.setIndex(indices)
+ const normals=new Float32Array(positions.length)
+ for(let j=1;j<normals.length;j+=3)normals[j]=1
+ g.setAttribute('normal',new T.BufferAttribute(normals,3))
+ const m=new T.MeshBasicMaterial({color:0x1c2530,side:T.DoubleSide,transparent:true,opacity:.37,depthWrite:false})
+ m.userData.shadowRig=true;m.forceSinglePass=true
+ const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=1;root.add(mesh)
+ const p=new T.Vector3(),q=new T.Vector3(),inv=new T.Matrix4()
+ return slope=>{
+  root.updateMatrixWorld(true);inv.copy(root.matrixWorld).invert()
+  const y=root.rotation.y,cs=Math.cos(y),sn=Math.sin(y),sx=night?.27:.73,sz=night?.19:.11
+  let k=0
+  function project(o,out,dy=0){
+   out.set(0,dy,0).applyMatrix4(o.matrixWorld).applyMatrix4(inv)
+   out.x+=(cs*sx-sn*sz)*out.y;out.z+=(sn*sx+cs*sz)*out.y
+  }
+  function strip(o,b,w,h,end=0){
+   project(o,p);project(b,q,end)
+   const dx=q.x-p.x,dz=q.z-p.z,L=Math.hypot(dx,dz)||1
+   function write(pt,d){
+    const x=pt.x+dz*d/L,z=pt.z-dx*d/L
+    positions[k++]=x;positions[k++]=.018-slope*z;positions[k++]=z
+   }
+   write(p,w);write(p,-w);write(q,h);write(q,-h)
+  }
+  strip(body,chest,.153,.24,.462);strip(chest,head,.16,.12,.08)
+  for(const {thigh,shin,boot,arm,fore} of legs){
+   strip(thigh,shin,.104,.074);strip(shin,boot,.076,.065)
+   strip(boot,boot,.073,.064,-.103)
+   strip(arm,fore,.078,.06);strip(fore,fore,.059,.035,-.369)
+  }
+  a.needsUpdate=true;g.boundingSphere=null
+ }
+}
+
 const focusX=[55, 48, 51]
 // Articulated walker, in metres. Local forward is -Z; joints are relative to the pelvis.
 function expeditionWalker(scene,swatch){
@@ -6,7 +47,10 @@ function expeditionWalker(scene,swatch){
  headNode.position.set(0,.624,-.036)
  const fabric=new Map(),parts=[],rig=[]
  const surface=color=>{
-  if(!fabric.has(color))fabric.set(color,new T.MeshStandardMaterial({color,roughness:.79}))
+  if(!fabric.has(color)){
+   const kind=color===coat?12:[trousers,pack,hat].includes(color)?13:color===leather?14:-1
+   fabric.set(color,stampMaterial(new T.MeshStandardMaterial({color,roughness:color===skin?.57:.8}),kind))
+  }
   return fabric.get(color)
  }
  function piece(parent,shape,color,x,y,z){
@@ -16,17 +60,43 @@ function expeditionWalker(scene,swatch){
  function joint(parent,x,y,z){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o}
  // Rings allow tapered sleeves, a sculpted torso, shoes and cloth seams.
  function form(parent,col,x,y,z,profile,n=gl?16:9){
-  let points=[],idx=[]
+  const sewn=[coat,pack,trousers,leather,hat].includes(col)
+  const cloth=sewn&&col!==leather
+  if(cloth&&gl)n=Math.max(n,21)
+  if(cloth&&profile.length>=5){
+   const rings=[]
+   profile.forEach((r,i)=>{
+    if(i&&r[0]-profile[i-1][0]>.074){
+     const p=profile[i-1]
+     for(let k=1;k<=3;k++){
+      const t=k/4
+      rings.push([0,1,2,3].map(j=>((p[j]||0)*(1-t)+(r[j]||0)*t)))
+     }
+    }
+    rings.push(r)
+   })
+   profile=rings
+  }
+  let points=[],idx=[],uv=[]
+  const stride=n+1,low=profile[0][0],span=Math.max(.01,profile.at(-1)[0]-low)
   profile.forEach(([h,w,d,b=0],j)=>{
-   for(let k=0;k<n;k++){
+   for(let k=0;k<=n;k++){
     const a=k*2*Math.PI/n
-    points.push(w*Math.sin(a),h,d*Math.cos(a)+b)
-    if(j){const p=(j-1)*n+k,q=(j-1)*n+(k+1)%n
-     idx.push(p,q,p+n,q,q+n,p+n)}
+    const wrinkle=cloth?1+.03*Math.sin(a*5+h*14)+.028*Math.cos(a*3-h*57)+.017*Math.sin(19*a+h*9):1
+    const brim=col===hat&&w>.16?.012*Math.cos(a*2)+.004*Math.cos(a*5):0
+    points.push(w*Math.sin(a)*wrinkle,h+brim,d*Math.cos(a)*wrinkle+b)
+    uv.push(k/n*2,(h-low)/span)
+    if(j&&k<n){const p=(j-1)*stride+k,q=p+1
+     idx.push(p,q,p+stride,q,q+stride,p+stride)}
    }
   })
   const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(idx);geo.computeVertexNormals()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(idx);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
+  const normals=geo.attributes.normal
+  for(let i=0;i<profile.length;i++){
+   const k=i*stride,m=k+n,dir=new T.Vector3().fromBufferAttribute(normals,k).add(new T.Vector3().fromBufferAttribute(normals,m)).normalize()
+   normals.setXYZ(k,dir.x,dir.y,dir.z);normals.setXYZ(m,dir.x,dir.y,dir.z)
+  }
   return piece(parent,geo,col,x,y,z)
  }
  const oval=(par,c,x,y,z,w,h,d)=>form(par,c,x,y,z,[[-h,0,0],[-.65*h,.8*w,.8*d],[0,w,d],[.7*h,.76*w,.76*d],[h,0,0]])
@@ -41,9 +111,10 @@ function expeditionWalker(scene,swatch){
  oval(chest,skin,0,.55,-.03,.067,.115,.065)
  tint(form(chest,coat,0,.452,.032,[[0,.163,.112],[.044,.178,.162],[.107,.15,.158],[.14,.096,.108]]),0)
  // Head, ears, hair, shaded visor and trail hat.
- form(headNode,skin,0,0,0,[[-.083,.041,.048,-.045],[-.063,.066,.083,-.019],[.004,.083,.098],[.081,.092,.101],[.14,.069,.076],[.16,0,0]],gl?20:10)
+ form(headNode,skin,0,0,0,[[-.1,.018,.027,-.06],[-.083,.043,.057,-.041],[-.057,.068,.081,-.019],[-.015,.079,.099,-.005],[.011,.084,.105],[.03,.086,.099],[.051,.09,.106],[.081,.092,.101],[.14,.069,.076],[.16,0,0]],gl?20:10)
  oval(headNode,0x30251f,0,.06,.039,.097,.119,.085)
- oval(headNode,skin,0,.003,-.095,.018,.026,.018)
+ form(headNode,skin,0,0,-.099,[[-.023,.012,.008,0],[-.013,.017,.021,-.003],[.004,.011,.017],[.036,.009,.005]])
+ form(headNode,0x33271d,0,.058,.012,[[0,.093,.087,.024],[.025,.098,.11],[.077,.09,.093],[.102,.064,.078]])
  bar(headNode,0x764036,0,-.034,-.099,.038,.005,.005)
  tint(form(headNode,hat,0,.09,0,[[-.001,.097,.096],[-.008,.185,.202,-.014],[.006,.186,.202,-.014],[.028,.113,.126],[.091,.105,.116],[.115,.089,.094],[.122,0,0]],gl?28:14),1)
  form(headNode,leather,0,.09,0,[[.022,.119,.132],[.048,.114,.126]])
@@ -56,7 +127,14 @@ function expeditionWalker(scene,swatch){
  oval(chest,0x526465,0,.178,.252,.132,.083,.041)
  for(const s of [-1,1]){
   oval(headNode,skin,s*.087,.013,.004,.018,.034,.019)
-  oval(headNode,0x312728,s*.037,.026,-.091,.012,.006,.006)
+  oval(headNode,0xf4dfc9,s*.033,.023,-.094,.015,.005,.005)
+  oval(headNode,0x36241c,s*.033,.023,-.098,.006,.0052,.003)
+  bar(headNode,0x432f24,s*.034,.038,-.096,.033,.005,.005).rotation.z=-s*.11
+  oval(headNode,0x31261e,s*.082,.035,.003,.012,.046,.04)
+  bar(chest,webbing,s*.18,.29,.073,.018,.036,.237).rotation.x=.17
+  bar(chest,0xb1aa93,s*.186,.28,.153,.018,.049,.046)
+  bar(chest,webbing,s*.193,.28,.153,.014,.026,.027)
+  bar(chest,0x8a9180,s*.111,.426,.288,.074,.014,.023).rotation.y=s*.5
   bar(chest,webbing,s*.145,.36,-.095,.043,.318,.03).rotation.z=s*.11
   bar(chest,webbing,s*.093,.257,.291,.025,.207,.012)
   bar(chest,0xc0a176,s*.093,.292,.301,.035,.04,.012)
@@ -77,7 +155,17 @@ function expeditionWalker(scene,swatch){
   tint(form(arm,coat,0,0,0,[[-.314,.063,.067],[-.27,.074,.079],[-.25,.069,.079],[-.105,.081,.09],[0,.082,.089],[.048,.051,.062],[.062,0,0]]),0)
   tint(form(fore,coat,0,0,0,[[-.257,.045,.049],[-.234,.054,.057],[-.21,.052,.059],[-.117,.07,.078],[0,.066,.074],[.037,.04,.055]]),0)
   form(fore,webbing,0,-.256,0,[[-.019,.046,.048],[.01,.047,.049]])
-  oval(fore,skin,0,-.326,0,.035,.078,.047)
+  oval(fore,skin,0,-.304,0,.027,.049,.043)
+  for(let f=0;f<4;f++){
+   const tip=-.362+Math.abs(f-1.15)*.006
+   oval(fore,skin,-s*.008,tip,(f-1.5)*.018,.013,.038,.011)
+  }
+  for(let k=0;k<4;k++){
+   bar(boot,0xcab599,0,.039-k*.015,-.091-k*.022,.11,.011,.014).rotation.z=(k%2?1:-1)*.16
+   bar(boot,sole,0,-.098,-.162+k*.062,.145,.016,.034)
+  }
+  form(shin,0x243038,0,-.34,.001,[[0,.063,.073],[.014,.065,.074],[.023,.062,.073]])
+  form(arm,0x344147,0,-.168,0,[[0,.084,.093],[.017,.083,.092]])
   oval(fore,skin,-s*.022,-.311,-.036,.015,.042,.015)
   rig.push({s,thigh,shin,boot,arm,fore})
  }
@@ -93,9 +181,13 @@ function expeditionWalker(scene,swatch){
  bar(chest,0xefe0ae,0,.263,.31,.075,.041,.006)
  bar(chest,0x374a44,-.009,.261,.316,.033,.021,.005).rotation.z=.55
  bar(chest,0x374a44,.008,.261,.316,.033,.021,.005).rotation.z=-.55
- const shadow=piece(root,new T.CircleGeometry(.29,18),0x4b4035,0,.019,0)
- shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.38;shadow.material.depthWrite=false;shadow.scale.y=.71
- root.userData.colorize=colors=>parts.forEach(([m,k])=>m.color.set(colors[k]))
+ // Topographic seams follow the curve of the backpack.
+ for(let side of [-1,1]){
+  for(let j=0;j<3;j++)bar(chest,0x2b312d,side*.154,.165+j*.058,.21,.018,.016,.147).rotation.z=side*.11
+  bar(chest,0x313c3a,side*.096,.09,.28,.018,.12,.018)
+ }
+ const castFootprint=travellingShadow(root,body,chest,headNode,rig)
+ root.userData.colorize=colors=>parts.forEach(([m,k])=>m.color.set(colors[k]).multiplyScalar(m.userData.bound?1.93:1))
  root.userData.stride=(phase,motion,slope=0)=>{
   const sn=Math.sin(phase),cs=Math.cos(phase)
   // Two-link leg IK keeps each heel planted throughout stance.
@@ -111,8 +203,9 @@ function expeditionWalker(scene,swatch){
    shin.rotation.x=-bend;boot.rotation.x=-thigh.rotation.x+bend+slope-.34*sw
    arm.rotation.x=-.38*stride-.14;fore.rotation.x=.27+motion*.17-.13*stride
   }
+  if(root.visible)castFootprint(slope)
  }
- root.userData.stride(0,0)
+ if(gl)mergeAccessories(root);root.userData.stride(0,0)
  if(swatch)root.userData.colorize(swatch)
  return root
 }
@@ -140,25 +233,15 @@ function facets(points,colors,indices,lit=false,pattern=0){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere()
  const material=lit?new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9,flatShading:pattern!==1})
- if(gl&&pattern){
-  const uvs=[]
-  for(let j=0;j<points.length;j+=3)uvs.push((points[j]+points[j+1]*.37)*.23,(points[j+2]+points[j+1]*.53)*.23)
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
-  material.map=grainMap(pattern)
+ if(pattern){
+  const k=pattern===1?3:pattern===2?1:pattern===3?4:pattern-10
+  const scale=k===8?.52:k===1?.43:k===11?.16:k===4||k===5?.236:k===0?.36:.34
+  planarUV(geo,k,scale);stampMaterial(material,k)
  }
  const o=new T.Mesh(geo,material);o.userData.surface=pattern;o.receiveShadow=true;o.castShadow=pattern===3;sc.add(o)
  return o
 }
-function grainMap(style){
- const c=document.createElement('canvas');c.width=c.height=256
- const ctx=c.getContext('2d');ctx.fillStyle='#f3f2ee';ctx.fillRect(0,0,256,256)
- let random=74;const rand=()=>((random=random*16807%2147483647)/2147483647)
- for(let i=0;i<34000;i++){
-  ctx.fillStyle='rgba(46,39,29,'+rand()*(style===2?.25:.47)+')'
-  ctx.fillRect(rand()*256,rand()*256,style===2?rand()*17:1+rand()*2,rand()*1.66)
- }
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(gl.capabilities.getMaxAnisotropy(),4);return t
-}
+
 function grid3(nx,nz,sample,lit=false,pattern=0){
  const P=[],C=[],I=[],tint=new T.Color()
  for(let n=0;n<=nz;n++)for(let k=0;k<=nx;k++){
@@ -188,7 +271,7 @@ function riverSurface(){
  let lake=grid3(54,55,(x,z)=>{
   const u=(x-27)*2.7,v=z*2.24-43
   return [u,-.53+.058*Math.sin(u*.9+v*2)+.04*R(),v,tone,.69+R()*.53]
- },false,1)
+ },false,21)
  if(gl){lake.material.roughness=.29;lake.material.metalness=.13}
  for(let i=0;i<(gl?960:340);i++){
   const z=R()*73-12,x=(R()-.5)*70,shine=Math.abs(x-9+.12*z)<1+R()*3||night&&site.model==='bridge'&&Math.abs(x+10)<2.2
@@ -198,7 +281,7 @@ function riverSurface(){
 }
 // A lofted stone walkway or elevated waterside timber boardwalk.
 function hikingPath(){
- const wood=waterway,tiles=wood?2:6,course=wood?.34:.74,rows=Math.ceil((trailLength+18)/course)
+ const wood=waterway,tiles=wood?2:valley?5:6,course=wood?.34:.74,rows=Math.ceil((trailLength+18)/course)
  const P=[],C=[],I=[],shade=new T.Color()
  function strip(x1,x2,z0,z1,color,lum){
   const q=P.length/3
@@ -208,7 +291,10 @@ function hikingPath(){
    const lamp=Math.exp(-.42*((z-6+45)%9-4.5)**2-2*(3.32-Math.abs(x))**2)
    shade.set(color).multiplyScalar(lum*(.99-.48*falloff**3+band*falloff))
    if(dusk||night)shade.lerp(new T.Color(0xffbb58),lamp*(wood?.16:.46))
-   else if(!waterway)shade.multiplyScalar(.9+Math.sin(z*.76+x*.5)*.124)
+   else if(!waterway){
+    const leaves=Math.sin(z*1.24+x*1.94)*Math.cos(x*.72-z*.33)+.48*Math.cos(x*4-z*2.6)
+    shade.multiplyScalar(.795+Math.sin(z*.76+x*.5)*.112+.155*leaves)
+   }
    C.push(shade.r,shade.g,shade.b)
   }
   I.push(q,q+1,q+2,q,q+2,q+3)
@@ -218,10 +304,11 @@ function hikingPath(){
   for(let k=0;k<tiles;k++){
    const a=6.8/tiles
    const tint=wood?pick([0xa27a58,0x976e52,0xb18a66,0xb0865e]):valley?pick([0xaa9881,0xb09b7f,0xb5a388]):pick([0xb7b1a6,0xbab4ad,0xb1aba0])
-   strip(-3.4+k*a+.009,-3.4+(k+1)*a-.009,z,z+course-.012,tint,.89+R()*.1)
+   const gap=valley&&!wood?0:.004
+   strip(-3.4+k*a+gap,-3.4+(k+1)*a-gap,z,z+course-gap,tint,.88+R()*.08)
   }
  }
- facets(P,C,I,false,wood?2:1)
+ facets(P,C,I,false,wood?2:valley?12:10)
  if(!wood&&site.model!=='market'){
   for(let i=0;i<195;i++){
    const z=14+R()*46,x=(i%2?1:-1)*(3.32-2.55*R()**3),l=.027+R()*.057
@@ -253,13 +340,13 @@ function hikingPath(){
 }
 
 function sculptRock(x,y,z,w,h,d,c,sharp=false){
- const sides=sharp?7:h>3?16:9,phase=R(),levels=sharp?5:h>3?12:5
+ const sides=sharp?10:h>3?19:9,phase=R(),levels=sharp?8:h>3?14:5
  const sizes=Array.from({length:sides},()=>.83+R()*.28)
  grid3(sides,levels,(k,n)=>{
   const a=2*pi*k/sides+phase,u=n/levels,r=n===levels?0:sharp?(1-u*.15):Math.sqrt(1-u*u)
-  const rough=sizes[k%sides]*(sharp?1:.94+.13*R())
-  return [x+w*(Math.sin(a)*r*rough+u*.14),y+h*(sharp&&n===levels-1?.965:u)+.045*R(),z+d*Math.cos(a)*r*rough,c,.58+.3*u+R()*.26+.115*Math.sin(k*3.5+u*2.2)]
- },false,3)
+  const rough=sizes[k%sides]*(sharp?.93+.09*R():.918+.111*R()+.069*Math.sin(a*9+u*4))
+  return [x+w*(Math.sin(a)*r*rough+u*.14),y+h*(sharp&&n===levels-1?.965:u)+.045*R(),z+d*Math.cos(a)*r*rough,c,.44+.27*u+R()*.23+.11*Math.sin(k*3.5+u*2.2)]
+ },false,coast||site.model==='falls'?15:3)
 }
 function fir(x,y,z,h,autumn=false){
  const type=night?3:autumn?1:Math.abs(Math.round(x+z))%2?0:4
@@ -290,14 +377,15 @@ function shelter(x,y,z,size){
  eaves(x,y+2.31*size,z,4.45*size,3.95*size,1.44*size)
 }
 function eaves(x,y,z,w,d,h){
+ carveGate(x,y,z,w,d,h)
  const edge=[[-1,-1],[-1,1],[1,1],[1,-1],[-1,-1]]
  for(let s=0;s<4;s++){
   let seg=Math.ceil((s%2?w:d)*2.4)
   grid3(seg,4,(j,k)=>{
    const t=j/seg,q=k/4,dx=lerp3(edge[s][0],edge[s+1][0],t),dz=lerp3(edge[s][1],edge[s+1][1],t)
    const tip=Math.pow(Math.abs(dx*dz),4)*h*.168
-   return [x+dx*w*(.5-.305*q),y+tip*(1-q)+h*Math.pow(q,1.52),z+dz*d*.5*(1-q),j%2?0x35404a:0x53616b]
-  },false,3)
+   return [x+dx*w*(.5-.305*q),y+tip*(1-q)+h*Math.pow(q,1.52),z+dz*d*.5*(1-q),j%2?0x35404a:0x475462]
+  },false,18).castShadow=true
   for(let j=0;j<seg;j++){
    const t=j/seg,dx=lerp3(edge[s][0],edge[s+1][0],t),dz=lerp3(edge[s][1],edge[s+1][1],t)
    ball(0x6c7270,x+dx*w*.5,y+Math.pow(Math.abs(dx*dz),4)*h*.168,z+dz*d*.5,.115,.1,.112)
@@ -307,6 +395,11 @@ function eaves(x,y,z,w,d,h){
 }
 function village(x,y,z,s=1,open=false){
  box(0x99978e,x,y+.24*s,z,10*s,.48*s,5.9*s)
+ for(let j=0;j<3;j++)box(0xb4ab9a,x,y+(.09+j*.14)*s,z+(3.55-j*.24)*s,(3.72-j*.18)*s,.17*s,.57*s)
+ for(let j=-4;j<=4;j++)for(let a of [-1,1]){
+  box(0x375644,x+j*s,y+3.92*s,z+2.93*s*a,.36*s,.21*s,.87*s)
+  box(0xc57843,x+j*s,y+3.905*s,z+3.38*s*a,.21*s,.12*s,.05*s)
+ }
  if(!open)box(0xe4d5b4,x,y+2.02*s,z,8.3*s,3.33*s,4.7*s)
  for(let k=-2;k<=2;k++){
   const u=x+k*2*s
@@ -344,7 +437,11 @@ function marketRow(){
   const brick=pick([0x97897a,0x897665,0xa38873,0x816a57])
   box(brick,x+side*3.7,3.18,z,4.9,7.1,4.93)
   box(0x574538,x+side*1.26,3.38,z,.33,.19,4.96)
+  box(0x664837,x+1.1*side,5.97,z,.54,.121,4.9)
+  box(0x4b4e44,x+side,3.92,z,.38,.19,4.87)
   for(let k of [-1.35,0,1.35]){
+   box(0x69584a,x+1.13*side,4.89,z,.17,.075,1.12)
+   for(let edge of [-1,1])box(0x3b3029,x+1.14*side,4.89,z+edge*.55,.16,1.95,.076)
    box(night?0xf6b15e:0x3c5360,x+1.21*side,4.88,z+k,.12,1.84,1.06,null,night)
    box(0x564539,x+1.1*side,4.88,z+k,.14,1.84,.073)
   }
@@ -354,6 +451,8 @@ function marketRow(){
    cyl(0x584637,x-side*.95,1.67,z+k*2.17,.038,2.62,1,6)
    for(let a=0;a<5;a++)box(0xa27551,x-.919*side,.58+a*.2,z+k*1.06,.037,.154,2.04)
    const pos=x-side*.64
+   for(let edge of [-1,1])box(0xd3a364,pos+edge*.376,1.746,z+k,.04,.13,1.88)
+   box(0xd0a061,pos,1.73,z+k-.93,.78,.14,.043)
    box(0x916849,pos,1.635,z+k,.77,.16,1.88)
    for(let a=0;a<5;a++){
     const shade=fish?pick([0x9facb0,0x5a7279,0xe0d9c7]):pick([0xf5ad45,0xd54c32,0x708645])
@@ -445,10 +544,10 @@ function destination(p){
  const model=p.model
  if(['rock','cliffs','falls','crater'].includes(model)){
   if(model==='crater'){
-   grid3(80,9,(k,j)=>{
-    let a=pi*2*k/80,b=j<7?1-j*.047:1-(j-5)*.198
+   grid3(120,9,(k,j)=>{
+    let a=pi*2*k/120,b=j<7?1-j*.047:1-(j-5)*.198
     return [Math.cos(a)*19*b,.1+Math.min(j,7)*1.64+Math.sin(a*4)*.9+R()*.75,Math.sin(a)*9*b,j>6?0x82934c:0x756651,.74+R()*.36]
-   },false,3)
+   },false,15)
    for(let j=0;j<43;j++){const a=j*.146;ball(0x73853e,Math.cos(a)*12.8,11.62+Math.sin(a*4)*.94,Math.sin(a)*6,1.75,1.1,1.69)}
   }else{
    const peaks=D.slug==='chungbuk'?3:D.slug==='chungnam'?2:model==='falls'?21:D.slug==='gwangju'?25:16
@@ -540,9 +639,9 @@ function bakeHorizon(){
  skyLayer._sky=c
 }
 function assembleBatches(){
- for(const {geo,lit,arr} of batches.values()){
+ for(const {geo,lit,sample=-1,arr} of batches.values()){
   const mat=lit?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.82,flatShading:false})
-  const m=new T.InstancedMesh(geo,mat,arr.length)
+  stampMaterial(mat,sample);const m=new T.InstancedMesh(geo,mat,arr.length)
   arr.forEach(([tr,c],j)=>{m.setMatrixAt(j,tr);m.setColorAt(j,new T.Color(c))})
   m.castShadow=m.receiveShadow=!lit;sc.add(m)
  }
@@ -552,7 +651,7 @@ function scene(idx){
  if(sc){
   const materials=new Set(),geometries=new Set()
   sc.traverse(o=>{if(o.isDirectionalLight)o.shadow.dispose();if(o.isInstancedMesh)o.dispose();if(o.material)materials.add(o.material);if(o.geometry)geometries.add(o.geometry)})
-  for(const mat of materials){mat.map?.dispose();mat.dispose()}
+  for(const mat of materials){if(!mat.map?.userData.shared)mat.map?.dispose();mat.dispose()}
   for(const geo of geometries)geo.dispose()
   mats.clear()
  }
@@ -588,7 +687,7 @@ function scene(idx){
   return [x,rolling(x,z),z,col,.79+.22*R()]
  },false,1)
  if(site.theme==='city'&&site.model!=='skyline')highRises(-29,.9)
- hikingPath();besidePath();destination(site);assembleBatches()
+ hikingPath();besidePath();destination(site);vergeDetail();assembleBatches()
  player=expeditionWalker(sc,[[0xca522c,0xe5b860,0x254955],[0x166461,0xe2c098,0x734a35],[0xe1a343,0xa53324,0x25394c]][idx])
  coins=[-1.77,1.77,0].map((left,n)=>{
   const o=group(),z=[46,33,20][n],x=idx%2?-left:left
@@ -634,5 +733,53 @@ function render(t,menu,shoot,x,z,moving){
   const orient=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
   skyLayer.style.backgroundPosition=(50+orient.y*22)+'% '+(50-orient.x*160)+'%'
  }
- if(gl)gl.render(sc,cam);else painter()
+ drawWithBudget(sc,cam,()=>{if(gl)gl.render(sc,cam);else painter()})
+}
+
+// Tapered, wind-bent grass and seed heads in short strips. The blade roots
+// sample the same terrain as the path, so they follow each grade change.
+function vergeDetail(){
+ if(waterway||site.model==='market'||site.theme==='city')return
+ const P=[],C=[],I=[],tint=new T.Color()
+ let r=49217;const noise=()=>((r=r*16807%2147483647)/2147483647)
+ for(let side of [-1,1])for(let k=0;k<(gl?278:108);k++){
+  const z=11+noise()*50,x=curve(z)+side*(3.57+noise()*1.99),h=rolling(x,z),size=.18+noise()*.38
+  for(let j=0;j<6;j++){
+   const X=x+.35*noise(),Z=z+.27*noise(),u=.024+noise()*.038,height=size*(.53+.53*noise()),a=X+noise()*.31-.14,b=Z+noise()*.22
+   const V=P.length/3
+   P.push(X-u,h-.028,Z,X+u,h-.028,Z,a,h+height,b)
+   tint.set(j%3===0?0x7b8648:0x697845).multiplyScalar(.85+noise()*.39)
+   for(let f of [.42,.57,1.74])C.push(tint.r*f,tint.g*f,tint.b*f)
+   I.push(V,V+1,V+2)
+  }
+ }
+ facets(P,C,I,false)
+}
+function carveGate(x,y,z,w,d,h){
+ const V=[],F=[]
+ // Fascia and ridge caps; the eave corners curl up on each side.
+ for(let s of [-1,1]){
+  for(let t of [-1,1]){
+   let last
+   for(let k=0;k<=6;k++){
+    const u=k/6,X=x+s*w*(.195+.305*u),Y=y+h*(Math.pow(1-u,1.52)+Math.pow(u,4)*.168)+.072,Z=z+t*d*.5*u
+    if(last){
+     const [a,b,c]=last,dir=new T.Vector3(X-a,Y-b,Z-c)
+     const bar=new T.CylinderGeometry(.091,.109,dir.length()+.028,8)
+     bar.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()))
+     bar.translate((a+X)/2,(b+Y)/2,(c+Z)/2)
+     const off=V.length/3;V.push(...bar.attributes.position.array)
+     for(let j of bar.index.array)F.push(j+off)
+     bar.dispose()
+    }
+    last=[X,Y,Z]
+   }
+  }
+ }
+ function done(){
+  const tint=new T.Color(0x526069),C=[]
+  for(let j=0;j<V.length;j+=3)C.push(tint.r,tint.g,tint.b)
+  facets(V,C,F)
+ }
+ done()
 }
