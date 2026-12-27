@@ -12,9 +12,54 @@ function sheet(title,html,back){
  ui.insertAdjacentHTML('beforeend','<div id="pop"><section><div class="head"><h2>'+title+'</h2>'+(back?button('close','닫기'):'')+'</div>'+html+'</section></div>')
  if(back)bind('close',back);$('#pop button')?.focus({preventScroll:true})
 }
+const glyphs={
+ regions:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
+ album:'M6 3h13v18H6a2 2 0 010-4h13 M4 19V5a2 2 0 012-2 M9 10h6 M12 7a3 3 0 110 6 3 3 0 010-6',
+ home:'M3 11l9-8 9 8v10h-7v-7h-4v7H3z',
+ orient:'M12 3a9 9 0 110 18 9 9 0 010-18 M16 8l-2.5 5.5L8 16l2.5-5.5z',
+ lens:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 11-8 0 4 4 0 018 0',
+ closeLens:'M6 6l12 12M6 18L18 6',
+ play:'M4 12h16m-6-6 6 6-6 6',
+ pin:'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0114 0 M14.4 10a2.4 2.4 0 11-4.8 0 2.4 2.4 0 014.8 0',
+ sun:'M17 12a5 5 0 11-10 0 5 5 0 0110 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M19 5l-1.5 1.5M5 19l1.5-1.5M19 19l-1.5-1.5',
+ dusk:'M3 16h18M6 19h12M7 13a5 5 0 0110 0M12 2v3M4 6l2 2M20 6l-2 2',
+ moon:'M20.5 14.5A9 9 0 119.5 3.4a8.5 8.5 0 0011 11.1zM16 4v5M13.5 6.5h5'
+}
+function symbol4(id){return '<svg aria-hidden="true" class="sym" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none"><path d="'+glyphs[id]+'"/></svg>'}
+let lensZoom=1,lensOpen=false,beforeEye=false
+function toggleLens(){
+ if(mode!=='walk')return
+ if(go)pause()
+ release();moving=false;stepRate=0
+ lensOpen=!lensOpen
+ if(lensOpen){beforeEye=firstView;firstView=true}
+ else firstView=beforeEye
+ ui.className=lensOpen?'walk scenic':'walk';coins.forEach((o,n)=>o.visible=!lensOpen&&!taken[n])
+ lensZoom=1;$('#glass').textContent='1×';dirty=true
+}
+function postcard(){
+ if(!lensOpen||mode!=='walk')return
+ render(clock,false,false,x,z,false)
+ const c=document.createElement('canvas'),q=c.getContext('2d'),w=c.width=cv.width,h=c.height=cv.height
+ const b=q.createLinearGradient(0,0,0,h)
+ grad.forEach((k,i)=>b.addColorStop(i*.33,k));q.fillStyle=b;q.fillRect(0,0,w,h)
+ if(skyLayer?._sky){
+  const img=skyLayer._sky,H=h*1.18,W=H*img.width/img.height,angle=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
+  const u=(w-W)*(.5+angle.y*.22),v=(h-H)*(.5-angle.x*1.6)
+  for(let x=u%W-W;x<w;x+=W)for(let y=v%H-H;y<h;y+=H)q.drawImage(img,x,y,W,H)
+ }
+ q.drawImage(cv,0,0)
+ const a=document.createElement('a');a.download=D.name+'-'+site.name+'-'+Date.now()+'.jpg';a.href=c.toDataURL('image/jpeg',.94)
+ const src=a.href
+ sheet('풍경 사진','<img class="preview4" src="'+src+'" alt="'+site.name+' 풍경"><p>휴대폰에서는 사진을 길게 눌러 저장할 수 있어요.</p><a class="download4" href="'+src+'" download="'+a.download+'">JPEG 내려받기</a>'+button('again4','다시 촬영','answer'),()=>$('#pop')?.remove())
+ bind('again4',()=>$('#pop')?.remove())
+ $('#shutter4').animate?.([{opacity:.16},{opacity:1}],{duration:300})
+}
+
 function menu(idx=i){
+ lensOpen=false;lensZoom=1
  mode='menu';i=idx;go=false;hold=0;keys={};taken=[false,false,false];dirty=true;ui.className='menu';cv.style.visibility='hidden';if(skyLayer)skyLayer.style.display='none'
- ui.innerHTML='<div class="panorama" style="background-position:'+focusX[i]+'% center;background-image:url(./scenery-'+i+'.webp)" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+button('regions','전국 여행')+button('album','여권 '+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+' 한 바퀴</h1><p>'+D.tag+'</p></article><footer data-label="실시간 3D 산책　·　표지는 AI 이미지"><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+(pics[n]?'✓ ':'')+times[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play','3D로 걷기','gold')+'</footer>'
+ ui.innerHTML='<div class="panorama" style="background-position:'+focusX[i]+'% center;background-image:url(./scenery-'+i+'.webp)" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+button('regions',symbol4('regions')+'전국 여행')+button('album',symbol4('album')+'여권 '+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+' 한 바퀴</h1><p>'+D.tag+'</p><div class="caption4">'+symbol4('pin')+D.places[i].name+'<i></i>'+D.places[i].en+'</div></article><footer data-label="실시간 3D 산책　·　표지는 AI 이미지"><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+symbol4(['sun','dusk','moon'][n])+(pics[n]?'✓ ':'')+times[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play','3D로 걷기'+symbol4('play'),'gold')+'</footer>'
  D.places.forEach((p,n)=>{const b=$('#course'+n);b.style.setProperty?.('--photo','url(./scenery-'+n+'.webp)');b.setAttribute?.('aria-pressed',String(i===n));bind('course'+n,()=>menu(n))});bind('play',play);bind('album',album);bind('regions',directory)
 }
 function directory(){
@@ -34,9 +79,12 @@ function viewpoint(){
 }
 function release(){joystick=[0,0];keys={};pan=null;hold=0;if($('#stickDot'))$('#stickDot').style.transform='none'}
 function play(){
+ lensOpen=false;lensZoom=1
  mode='walk';scene(i);cv.style.visibility='visible';ui.className='walk';taken=[false,false,false];release()
  go=false;x=0;z=56;miss=false;dirty=true;stepCount=0
- ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',firstView?'3인칭':'1인칭')+button('home','홈')+'</div></header><aside id="cue" role="status">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id="stick" role="group" aria-label="방향 조작"><div id="stickDot"></div></div><div class="actions">'+button('orient','정면')+button('pause','자동 걷기')+'</div></footer>'
+ ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',firstView?'3인칭':'1인칭')+'<button id="lens" aria-label="풍경 촬영" title="풍경 촬영">'+symbol4('lens')+'</button><button id="home" aria-label="홈" title="홈">'+symbol4('home')+'</button>'+'</div></header><aside id="cue" role="status">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id="stick" role="group" aria-label="방향 조작"><div id="stickDot"></div></div><div class="actions">'+button('orient',symbol4('orient')+'정면')+button('pause','자동 걷기')+'</div></footer><div class="lens4"><button id="closeLens" aria-label="촬영 끝내기">'+symbol4('closeLens')+'</button><span>'+site.name+'</span><div>'+button('glass','1×')+'<button id="shutter4" aria-label="풍경 사진 저장"></button><b>사진 저장</b></div></div>'
+ bind('lens',toggleLens);bind('closeLens',toggleLens);bind('shutter4',postcard)
+ bind('glass',()=>{lensZoom=lensZoom===1?1.5:lensZoom===1.5?2:1;$('#glass').textContent=lensZoom+'×';dirty=true})
  bind('switch',viewpoint);bind('home',()=>menu());bind('pause',pause)
  bind('orient',()=>{viewPitch=viewYaw=0;dirty=true})
  const pad=$('#stick')
@@ -68,6 +116,7 @@ ui.onpointermove=e=>{
 }
 ui.onlostpointercapture=e=>{if(pan?.[0]===e.pointerId)pan=null}
 function stepWalk(dt){
+ if(lensOpen){if(keys.KeyQ||keys.KeyE){viewYaw+=dt*(keys.KeyQ?1.6:-1.6);dirty=true}return}
  const lr=joystick[0]+Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
  const fb=joystick[1]+Number(!!(keys.KeyS||keys.ArrowDown))-Number(!!(keys.KeyW||keys.ArrowUp))
  if(go&&Math.abs(fb)>.25)pause()
@@ -94,7 +143,7 @@ function stepWalk(dt){
  $('progress').value=56-z
  coins.forEach((o,n)=>{if(!taken[n]&&Math.hypot(x-o.userData.lane,z-o.position.z)<1.23)taken[n]=true})
  const count=taken.filter(Boolean).length
- $('#metres').textContent=Math.ceil(z-13)+' m　·　보석 '+count+'/3'
+ $('#metres').innerHTML='<span>'+Math.ceil(z-13)+' m</span><span class="gems">보석 '+count+'/3</span>'
  $('#cue').style.display=travel>2?'none':'block'
  if(z<=13)cameraMode()
 }
@@ -139,8 +188,11 @@ function tick(dt,t){
 }
 function loop(t){let dt=Math.max(0,Math.min(.18,(t-prevT)/1000));prevT=t;if(!document.hidden)tick(dt,t);requestAnimationFrame(loop)}
 window.onkeydown=e=>{
+ if(lensOpen&&$('#pop')){if(e.code==='Escape')$('#pop').remove();return}
+ if(lensOpen){if(e.code==='Escape')toggleLens();else if(e.code==='Space'&&e.target?.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)postcard()}else keys[e.code]=true;return}
  if(e.code==='Escape'){if($('#close'))$('#close').click();else menu();return}
  if($('#pop'))return
+ if(mode==='walk'&&e.code==='KeyP'&&!e.repeat)toggleLens()
  if(mode==='walk'&&e.code==='KeyV'&&!e.repeat)viewpoint()
  if(mode==='walk'&&e.code==='KeyR'){viewYaw=viewPitch=0;dirty=true}
  if(e.code.startsWith('Arrow'))e.preventDefault()

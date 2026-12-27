@@ -10,6 +10,11 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
  for(let n=0;n<3;n++){
  const p=D.places[n];menu(n);tick(.1,0);play()
  const initialView=firstView
+ $('#lens').click();assert(lensOpen&&firstView);assert(coins.every(o=>!o.visible))
+ const here=z;keys.KeyW=true;stepWalk(.13);assert.equal(here,z)
+ $('#glass').click();assert.equal(lensZoom,1.5);postcard();assert($('#pop'));$('#again4').click()
+ $('#closeLens').click();assert(!lensOpen&&firstView===initialView&&lensZoom===1)
+
  assert.equal(typeof player.userData.stride,'function')
  assert(sc.children.some(a=>a.userData.surface===1))
  $('#switch').click();assert.notEqual(firstView,initialView);tick(.1,1)

@@ -63,5 +63,99 @@ function painter(){
   for(let t=2;t<poly.length;t++)raster(poly[0],poly[t-1],poly[t],color,w,h)
  }
  }} })
+ foliagePixels(pv,w,h);finishPixels(w,h)
  ctx.putImageData(frame,0,0)
+}
+
+// Seeded foliage cutouts, layered around each crown in world space. The CPU
+// path samples the same RGBA atlas and tests every fragment against depth.
+function canopy(x,y,z,w,h,theme,variant=0){
+ const bank=sc.userData.canopies??=new Map(),key=theme*3+variant
+ if(!bank.has(key)){
+  let n=theme===5?96:192,buf=new Uint8Array(n*n*4),seed=3789+variant*419
+  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+  const palettes=[
+   [0x182e24,0x25462e,0x426233,0x638044,0x9aa756],
+   [0x47251b,0x87381c,0xb55221,0xd9842f,0xffbb43],
+   [0x653e43,0xb96271,0xe796a3,0xffc5c2,0xffece2],
+   [0x091a23,0x112f36,0x103636,0x26504f,0x56705a],
+   [0x0e2c2b,0x144937,0x276447,0x497b4a,0x91ad5c],
+   [0xffb458]
+  ][theme]
+  function paint(u,v,r,c,lum){
+   for(let yy=Math.floor(v-r);yy<=v+r;yy++)for(let xx=Math.floor(u-r*1.32);xx<=u+r*1.32;xx++){
+    if(xx<0||xx>=n||yy<0||yy>=n||((xx-u)*.77)**2+(yy-v)**2>r*r)continue
+    const p=4*(yy*n+xx)
+    buf[p]=Math.min(255,(c>>16)*lum);buf[p+1]=Math.min(255,((c>>8)&255)*lum);buf[p+2]=Math.min(255,(c&255)*lum);buf[p+3]=255
+   }
+  }
+  if(theme===5){
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    let a=4*(j*n+i),r=Math.min(1,Math.hypot(i-48,j-48)/48)
+    buf[a]=255;buf[a+1]=180;buf[a+2]=76;buf[a+3]=Math.round(136*(1-r)**3)
+   }
+  }else{
+   const buds=[]
+   for(let j=0;j<54;j++){
+    const a=j*2.4,d=Math.sqrt(rnd()),cx=96+Math.sin(a)*d*62,cy=102+Math.cos(a)*d*53,r=13+18*rnd()
+    buds.push({cx,cy,r})
+    for(let k=0;k<58;k++){
+     const t=k/58
+     paint(96+(cx-96)*t+Math.sin(t*3.1)*(cx-96)*.087,34+(cy-34)*t,1.4-t,0x433a2a,theme===3?.5:1)
+    }
+   }
+   for(let {cx,cy,r} of buds){
+    for(let k=0;k<154;k++){
+     const a=rnd()*6.283,d=Math.sqrt(rnd()),u=Math.sin(a)*d,v=Math.cos(a)*d
+     const f=.49+(cy-95)*.0043-.16*u+.21*v+.43*(rnd()-.5)
+     paint(cx+u*r*1.08,cy+v*r,1+rnd()*2.43,palettes[Math.max(0,Math.min(4,Math.floor(f*5)))],.79+rnd()*.29)
+    }
+   }
+  }
+  const tex=new T.DataTexture(buf,n,n,T.RGBAFormat)
+  tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+  const mat=new T.SpriteMaterial({map:tex,transparent:theme===5,alphaTest:theme===5?0:.42,depthWrite:theme!==5,blending:theme===5?T.AdditiveBlending:T.NormalBlending})
+  bank.set(key,mat)
+ }
+ const s=new T.Sprite(bank.get(key));s.position.set(x,y,z);s.scale.set(w,h,1);s.userData.lightHalo=theme===5
+ sc.add(s)
+}
+function foliagePixels(pv,w,h){
+ const q=new T.Vector4(),scale=.5*h*cam.projectionMatrix.elements[5]
+ for(const obj of sc.children){
+  if(!obj.isSprite||!obj.visible)continue
+  const p=obj.position;q.set(p.x,p.y,p.z,1).applyMatrix4(pv)
+  if(q.w<.25)continue
+  const d=1/q.w,W=scale*obj.scale.x*d,H=scale*obj.scale.y*d,l=(1+q.x*d)*w/2-W/2,t=(1-q.y*d)*h/2-H/2
+  const x1=Math.max(0,Math.ceil(l)),x2=Math.min(w,Math.ceil(l+W)),y1=Math.max(0,Math.ceil(t)),y2=Math.min(h,Math.ceil(t+H))
+  if(x1>=x2||y1>=y2)continue
+  const {width:n,data:b}=obj.material.map.image,glow=obj.userData.lightHalo,f=Math.min(.68,q.w*q.w*.000066)
+  for(let y=y1;y<y2;y++){
+   let row=(n-1-Math.floor((y-t)*n/H))*n
+   for(let x=x1,k=y*w+x1;x<x2;x++,k++){
+    if(d<=depth[k])continue
+    const u=(row+Math.floor((x-l)*n/W))*4,alpha=b[u+3]
+    if(!alpha)continue
+    let col=pixels[k],r,g,bl
+    if(glow){
+     if(!col)continue
+     r=Math.min(255,(col&255)+alpha);g=Math.min(255,((col>>8)&255)+alpha*.68);bl=Math.min(255,((col>>16)&255)+alpha*.25)
+    }else{
+     depth[k]=d;r=b[u]*(1-f)+f*(night?42:179);g=b[u+1]*(1-f)+f*(night?56:201);bl=b[u+2]*(1-f)+f*(night?77:215)
+    }
+    pixels[k]=0xff000000|(bl<<16)|(g<<8)|(r|0)
+   }
+  }
+ }
+}
+// Soft edge occlusion and a little stone/wood grain for software rendering.
+function finishPixels(w,h){
+ for(let y=3;y<h-3;y++)for(let x=3,k=y*w+3;x<w-3;x++,k++){
+  let d=depth[k];if(d<.014)continue
+  let c=pixels[k],n=((Math.imul(k^75329,16978927)>>>27)-15)*.29
+  const e=Math.max(depth[k-3],depth[k+3],depth[k-3*w],depth[k+3*w])-d
+  if(e>d*.042&&e<d*.58)n-=Math.min(20,e*150/d)
+  let red=c&255,green=(c>>8)&255,blue=(c>>16)&255
+  pixels[k]=0xff000000|Math.max(0,Math.min(255,red+n))|Math.max(0,Math.min(255,green+n))<<8|Math.max(0,Math.min(255,blue+n))<<16
+ }
 }

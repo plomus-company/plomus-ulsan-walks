@@ -81,7 +81,19 @@ function expeditionWalker(scene,swatch){
   oval(fore,skin,-s*.022,-.311,-.036,.015,.042,.015)
   rig.push({s,thigh,shin,boot,arm,fore})
  }
- const shadow=piece(root,new T.CircleGeometry(.29,18),0x392f27,0,.019,0)
+ // Compression straps, rolled weather cover and stitched patch.
+ for(let side of [-1,1]){
+  bar(chest,webbing,side*.11,.125,.294,.014,.15,.014)
+  bar(chest,0xb8a77d,side*.11,.126,.304,.026,.032,.009)
+  bar(chest,webbing,side*.11,.126,.311,.014,.018,.008)
+ }
+ const roll=piece(chest,new T.CylinderGeometry(.049,.049,.341,12),0x79755b,0,.019,.209)
+ roll.rotation.z=Math.PI/2
+ for(let i of [-1,1])piece(chest,new T.CylinderGeometry(.052,.052,.03,12),webbing,.099*i,.019,.209).rotation.z=Math.PI/2
+ bar(chest,0xefe0ae,0,.263,.31,.075,.041,.006)
+ bar(chest,0x374a44,-.009,.261,.316,.033,.021,.005).rotation.z=.55
+ bar(chest,0x374a44,.008,.261,.316,.033,.021,.005).rotation.z=-.55
+ const shadow=piece(root,new T.CircleGeometry(.29,18),0x4b4035,0,.019,0)
  shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.38;shadow.material.depthWrite=false;shadow.scale.y=.71
  root.userData.colorize=colors=>parts.forEach(([m,k])=>m.color.set(colors[k]))
  root.userData.stride=(phase,motion,slope=0)=>{
@@ -192,7 +204,11 @@ function hikingPath(){
   const q=P.length/3
   for(const [x,z] of [[x1,z0],[x1,z1],[x2,z1],[x2,z0]]){
    P.push(curve(z)+x,heightAt(z),z)
-   shade.set(color).multiplyScalar(lum*(.99-.34*(Math.abs(x)/3.37)**4))
+   const falloff=Math.abs(x)/3.4,band=Math.sin(z*1.84-x)*.06+Math.sin(z*3+x*2)*.05
+   const lamp=Math.exp(-.42*((z-6+45)%9-4.5)**2-2*(3.32-Math.abs(x))**2)
+   shade.set(color).multiplyScalar(lum*(.99-.48*falloff**3+band*falloff))
+   if(dusk||night)shade.lerp(new T.Color(0xffbb58),lamp*(wood?.16:.46))
+   else if(!waterway)shade.multiplyScalar(.9+Math.sin(z*.76+x*.5)*.124)
    C.push(shade.r,shade.g,shade.b)
   }
   I.push(q,q+1,q+2,q,q+2,q+3)
@@ -206,6 +222,13 @@ function hikingPath(){
   }
  }
  facets(P,C,I,false,wood?2:1)
+ if(!wood&&site.model!=='market'){
+  for(let i=0;i<195;i++){
+   const z=14+R()*46,x=(i%2?1:-1)*(3.32-2.55*R()**3),l=.027+R()*.057
+   box(pick([0xc28a48,0xd3aa60,0xb0884b,0x827042]),curve(z)+x,heightAt(z)+.012,z,l,.008,l*.46,null,false,0,R()*6)
+  }
+ }
+
  grid3(1,rows,(k,n)=>{const z=10.5+course*n;return [curve(z)+(k?3.42:-3.42),heightAt(z)-.026,z,wood?0x574636:0x77736d]})
  for(let k=0;k<=trailLength+16;k++){
   const z=k+10.5,h=heightAt(z),x=curve(z),dz=heightAt(z+1)-h,dx=curve(z+1)-x,yaw=Math.atan2(dx,1),span=Math.hypot(1,dx)
@@ -223,34 +246,43 @@ function hikingPath(){
     cyl(night?0xffdaa0:dusk?0xffdb9b:0xe6dcb9,u,h+2.06,z,.132,.44,1,8,null,true)
     cyl(metal,u,h+2.35,z,.285,.19,.16,8)
     for(let a of [-1,1])box(metal,u+.136*a,h+2.06,z,.022,.47,.023)
-    if(night||dusk)glowPool(u,h+.025,z)
+    if(night||dusk)canopy(u,h+2.06,z,2.2,2.2,5)
    }
   }
  }
 }
-function glowPool(x,y,z){
- for(let k=0;k<3;k++)cyl([0xb6895b,0xd19c5e,0xf6c179][k],x,y+.004*k,z,.8-.23*k,.006,1,12,null,k===2)
-}
+
 function sculptRock(x,y,z,w,h,d,c,sharp=false){
- const sides=sharp?6:10,phase=R(),levels=sharp?3:6
+ const sides=sharp?7:h>3?16:9,phase=R(),levels=sharp?5:h>3?12:5
  const sizes=Array.from({length:sides},()=>.83+R()*.28)
  grid3(sides,levels,(k,n)=>{
   const a=2*pi*k/sides+phase,u=n/levels,r=n===levels?0:sharp?(1-u*.15):Math.sqrt(1-u*u)
   const rough=sizes[k%sides]*(sharp?1:.94+.13*R())
-  return [x+w*(Math.sin(a)*r*rough+u*.14),y+h*(sharp&&n===levels-1?.965:u)+.045*R(),z+d*Math.cos(a)*r*rough,c,.68+.32*u+R()*.21]
+  return [x+w*(Math.sin(a)*r*rough+u*.14),y+h*(sharp&&n===levels-1?.965:u)+.045*R(),z+d*Math.cos(a)*r*rough,c,.58+.3*u+R()*.26+.115*Math.sin(k*3.5+u*2.2)]
  },false,3)
 }
 function fir(x,y,z,h,autumn=false){
- cyl(0x544936,x,y+h*.35,z,h*.034,h*.7,.34,7)
+ const type=night?3:autumn?1:Math.abs(Math.round(x+z))%2?0:4
+ cyl(0x574537,x,y+h*.29,z,h*.026,h*.58,.42,7)
  for(let k=0;k<4;k++){
-  const a=k*2.4,b=(.44+.114*k)*h
-  const dx=h*.18*Math.sin(a),dz=h*.18*Math.cos(a)
-  const color=autumn?pick([0xb96732,0x97432a,0xdb9838]):pick([0x365337,0x304b35,0x476437,0x506c3e])
-  box(0x4f422e,x+dx*.45,y+b-.08*h,z+dz*.45,.066*h,.28*h,.053*h,null,false,0,a,-.71)
-  ball(color,x+dx,y+b,z+dz,h*.227,h*.136,h*.19)
-  if(gl)for(let j=0;j<5;j++)ball(j%2?color:0x50653d,x+dx+(R()-.5)*.4*h,y+b+.082*h,z+dz+(R()-.5)*.3*h,h*.106,h*.08,h*.11)
+  const a=k*2.4+x,b=(.435+.121*k)*h
+  const dx=h*.173*Math.sin(a),dz=h*.173*Math.cos(a)
+  box(0x423725,x+dx*.45,y+b-.1*h,z+dz*.45,.028*h,.29*h,.027*h,null,false,0,a,-.71)
+  canopy(x+dx,y+b,z+dz,h*(.55-.026*k),h*.46,type,k%3)
  }
 }
+function skiff(x,z,s){
+ const h=-.38
+ box(0xefdfc6,x,h+.19*s,z,3.7*s,.45*s,1.35*s)
+ box(0x284853,x,h+.386*s,z,3.82*s,.13*s,1.4*s)
+ for(const d of [-1,1])box(0xd9d4ca,x+d*1.94*s,h+.319*s,z,.63*s,.33*s,1.24*s,null,false,0,0,d*.32)
+ cyl(0x574938,x,h+2.54*s,z,.036*s,4.6*s,1,6)
+ for(const d of [-1,1])grid3(4,5,(k,j)=>{
+  const t=j/5,u=k/4
+  return [x+d*s*(.1+u*(1-t)*1.77),h+s*(.74+t*(d>0?4:3.3)),z+.4*s*Math.sin(Math.PI*u)*(1-t),d>0?0xffecd6:0xb85e3e]
+ })
+}
+
 function shelter(x,y,z,size){
  for(let s of [-1,1])for(let f of [-1,1])cyl(0x82402e,x+1.21*size*s,y+1.1*size,z+f*1.05*size,.11*size,2.2*size,1,8)
  box(0x846b4f,x,y+.14*size,z,3.4*size,.31*size,2.92*size)
@@ -338,7 +370,7 @@ function marketRow(){
   for(let j=-3;j<=3;j++){
    const y=3.8+.047*j*j
    cyl(0x363333,j*1.09,(4.4+y)/2,z,.013,4.4-y,1,5)
-   ball(china?0xff4936:0xffce82,j*1.09,y,z,.136,.186,.136,null,true)
+   ball(china?0xff4936:0xffce82,j*1.09,y,z,.136,.186,.136,null,true);canopy(j*1.09,y,z,.96,.96,5)
   }
  }
  village(0,0,-6,1.35,true)
@@ -362,6 +394,7 @@ function besidePath(){
   }
  }
  if(waterway){
+  if(coast&&site.model!=='bridge'&&!night){skiff(12,2,1.04);skiff(-15,9,.77);skiff(17,32,1.22)}
   if(coast&&site.model!=='bridge')for(let j=0;j<13;j++)sculptRock((j%2?1:-1)*(10+R()*13),-.85,R()*59,1+R()*2.7,.77+R()*2,2.3,0x595750)
   if(!coast&&place!=='ship'){
    for(let s of [-1,1]){
@@ -492,12 +525,12 @@ function bakeHorizon(){
   const u=j/H,h=Math.min(.999,u*1.46)*2,r=Math.hypot((i-W*.55)/H,u-(dusk?.59:.375))
   let C=0
   for(let f=5;f<130;f*=2)C+=noise(i*f/H,j*f*2.27/H)*(.272*Math.pow(5/f,.72))
-  const cloud=clamp3((C-.316)*4,0,.8)*clamp3((.68-u)*8,0,1)
+  const cloud=clamp3((C-.338)*4,0,.8)*clamp3((.68-u)*8,0,1)
   const star=night&&u<.63&&R()<.0013
   for(let k=0;k<3;k++){
    let a=lerp3(palette[Math.floor(h)][k],palette[Math.ceil(h)][k],h%1)
    a=lerp3(a,night?[69,79,108][k]:dusk?[255,192,147][k]:[255,255,249][k],cloud)
-   a=lerp3(a,sun[k],clamp3((.04-r)*380,0,1)+Math.exp(-r*9)*.38)
+   a=lerp3(a,sun[k],clamp3(( .031-r)*380,0,1)+Math.exp(-r*9)*.38)
    out[(j*W+i)*4+k]=star?239:a
   }
   out[(j*W+i)*4+3]=255
@@ -556,7 +589,7 @@ function scene(idx){
  },false,1)
  if(site.theme==='city'&&site.model!=='skyline')highRises(-29,.9)
  hikingPath();besidePath();destination(site);assembleBatches()
- player=expeditionWalker(sc)
+ player=expeditionWalker(sc,[[0xca522c,0xe5b860,0x254955],[0x166461,0xe2c098,0x734a35],[0xe1a343,0xa53324,0x25394c]][idx])
  coins=[-1.77,1.77,0].map((left,n)=>{
   const o=group(),z=[46,33,20][n],x=idx%2?-left:left
   o.userData.lane=x
@@ -575,7 +608,7 @@ function render(t,menu,shoot,x,z,moving){
  player.visible=!shoot&&!firstView;player.position.set(wx,h+.013,z);player.rotation.y=headingNow
  player.userData.stride(walkPhase,stepRate,slope*Math.cos(headingNow))
  spin.forEach(o=>o.rotation.z=t*.42)
- coins.forEach((o,j)=>{o.rotation.y=t*1.8+j;o.position.y=heightAt(o.position.z)+1.11+.08*Math.sin(t*3+j);o.visible=!shoot&&!taken[j]})
+ coins.forEach((o,j)=>{o.rotation.y=t*1.8+j;o.position.y=heightAt(o.position.z)+1.11+.08*Math.sin(t*3+j);o.visible=!lensOpen&&!shoot&&!taken[j]})
  cam.fov=f<.8?69:58
  if(shoot){
   const wide=['bridge','arch','rock','crater','cliffs','falls','museum','skyline'].includes(site.model)
@@ -596,7 +629,7 @@ function render(t,menu,shoot,x,z,moving){
   const pitch=firstView?-.043:-.118
   cam.rotation.set(pitch+.7*Math.atan(slope)+viewPitch,angle,0,'YXZ')
  }
- cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
+ cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
  if(skyLayer){
   const orient=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
   skyLayer.style.backgroundPosition=(50+orient.y*22)+'% '+(50-orient.x*160)+'%'
