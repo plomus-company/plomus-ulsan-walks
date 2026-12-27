@@ -74,7 +74,7 @@ const transfer7=Uint8Array.from({length:8193},(_,k)=>{
 })
 const channel7=c=>transfer7[Math.min(8192,Math.max(0,Math.round(8192*c)))]
 function painter(){
- const w=cv.width,h=cv.height,pv=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),world=new T.Matrix4(),m=new T.Matrix4(),col=new T.Color(),pt=new T.Vector4(),normal=v(0,0,0),sun=v(-.6,.76,-.23),fog=sc.fog.color
+ const w=cv.width,h=cv.height,pv=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),world=new T.Matrix4(),m=new T.Matrix4(),col=new T.Color(),normal=v(0,0,0),sun=v(-.6,.76,-.23),fog=sc.fog.color
  if(!frame||frame.width!==w||frame.height!==h){frame=ctx.createImageData(w,h);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(w*h)}
  const key=sc.userData.air8?.sun
  if(key)sun.subVectors(key.position,key.target.position).normalize()
@@ -82,15 +82,26 @@ function painter(){
  pixels.fill(0);depth.fill(0);sc.updateMatrixWorld()
  const frustum=new T.Frustum().setFromProjectionMatrix(pv),bound=new T.Sphere(),tint=new T.Color()
  const norm25=new T.Matrix3()
- const clip=(p,q)=>{
-  const s=(.09-p[2])/(q[2]-p[2])
-  return [(p[0]*p[2]*(1-s)+q[0]*q[2]*s)/.09,(p[1]*p[2]*(1-s)+q[1]*q[2]*s)/.09,.09,p[3]+s*(q[3]-p[3]),p[4]+s*(q[4]-p[4])]
+ // Reuse the two near-plane crossings for each clipped triangle.
+ const poly25=new Array(4),edge25=[[0,0,0,0,0],[0,0,0,0,0]]
+ let used25=0,out25=0
+ function push25(p,q){
+  if(p[2]>=.09)poly25[out25++]=p
+  if((p[2]>=.09)===(q[2]>=.09))return
+  const s=(.09-p[2])/(q[2]-p[2]),v=edge25[used25++]
+  v[0]=(p[0]*p[2]*(1-s)+q[0]*q[2]*s)/.09
+  v[1]=(p[1]*p[2]*(1-s)+q[1]*q[2]*s)/.09
+  v[2]=.09;v[3]=p[3]+s*(q[3]-p[3]);v[4]=p[4]+s*(q[4]-p[4])
+  poly25[out25++]=v
  }
  sc.traverseVisible(obj=>{
  if(!obj.isMesh)return
  const g=obj.geometry,arr=g.attributes.position,n=g.attributes.normal,rgb=g.attributes.color,indices=g.index?.array,len=indices?.length||arr.count
  if(!g.boundingSphere)g.computeBoundingSphere()
  const pts=g.userData.points??=Array.from({length:arr.count},()=>[0,0,0,0,0])
+ const codes25=g.userData.codes25??=new Uint8Array(arr.count)
+ const pos25=arr.array,plain25=!arr.isInterleavedBuffer&&!arr.normalized&&arr.itemSize===3&&!arr.isFloat16BufferAttribute
+ const unit25=obj.isInstancedMesh&&g.type==='BoxGeometry'&&arr.count===24&&indices?.length===36&&obj.material.side===T.FrontSide&&g.parameters.width===1&&g.parameters.height===1&&g.parameters.depth===1
  const uv=g.attributes.uv,tx=uv&&surfaceTiles[obj.material.userData.sample]
  const range=budget.tier===0?28:54
  for(let k=0;k<(obj.isInstancedMesh?obj.count:1);k++){
@@ -110,16 +121,37 @@ function painter(){
  const sx=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.max(Math.abs(M[0]),Math.abs(M[8]))*.4)):1
  const sy=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.abs(M[5])*.4)):1
  norm25.getNormalMatrix(world);m.multiplyMatrices(pv,world)
+ const E=m.elements
+ // Only cull complete faces of orthogonal unit boxes beyond the near plane.
+ // Let the original clipper handle close crossings and reflected transforms.
+ let skip25=0
+ if(unit25&&E[15]>.091+.5*(Math.abs(E[3])+Math.abs(E[7])+Math.abs(E[11]))&&world.determinant()>0){
+  const dx=cam.position.x-M[12],dy=cam.position.y-M[13],dz=cam.position.z-M[14]
+  for(let face=0;face<3;face++){
+   const i=face*3,N=norm25.elements
+   const facing=dx*N[i]+dy*N[i+1]+dz*N[i+2]
+   if(facing<.49999)skip25|=1<<(face*2)
+   if(facing>-.49999)skip25|=2<<(face*2)
+  }
+ }
+ 
  for(let j=0;j<arr.count;j++){
-  pt.set(arr.getX(j),arr.getY(j),arr.getZ(j),1).applyMatrix4(m)
-  const t=pts[j],d=pt.w||.0001
-  t[0]=w*(.5+.5*pt.x/d);t[1]=h*(.5-.5*pt.y/d);t[2]=d;if(activeTexture){t[3]=uv.getX(j)*sx;t[4]=uv.getY(j)*sy}
+  if(skip25&&(skip25&(1<<(j>>2)))){j+=3;continue}
+  const x=plain25?pos25[3*j]:arr.getX(j),y=plain25?pos25[3*j+1]:arr.getY(j),z25=plain25?pos25[3*j+2]:arr.getZ(j)
+  const d=E[3]*x+E[7]*y+E[11]*z25+E[15]||.0001
+  const t=pts[j],px25=w*(.5+.5*(E[0]*x+E[4]*y+E[8]*z25+E[12])/d),py25=h*(.5-.5*(E[1]*x+E[5]*y+E[9]*z25+E[13])/d)
+  t[0]=px25;t[1]=py25;t[2]=d
+  // Behind the eye the projected half-space test changes sign.
+  codes25[j]=d>=.09?(px25<0?1:px25>w?2:0)|(py25<0?4:py25>h?8:0):
+   16|((px25*d<-.0001)?1:(px25-w)*d>.0001?2:0)|((py25*d<-.0001)?4:(py25-h)*d>.0001?8:0)
+  if(activeTexture){t[3]=uv.getX(j)*sx;t[4]=uv.getY(j)*sy}
  }
  for(let j=0;j<len;j+=3){
- const id=indices?indices[j]:j,a=pts[id],b=pts[indices?indices[j+1]:j+1],c=pts[indices?indices[j+2]:j+2]
- if(Math.max(a[2],b[2],c[2])<.09)continue
- const cut=Math.min(a[2],b[2],c[2])<.09
- if(!cut&&(Math.max(a[0],b[0],c[0])<0||Math.min(a[0],b[0],c[0])>w||Math.max(a[1],b[1],c[1])<0||Math.min(a[1],b[1],c[1])>h))continue
+ if(skip25&&(skip25&(1<<((j/6)|0)))){j+=3;continue}
+ const id=indices?indices[j]:j,ib=indices?indices[j+1]:j+1,ic=indices?indices[j+2]:j+2
+ if(codes25[id]&codes25[ib]&codes25[ic])continue
+ const cut=(codes25[id]|codes25[ib]|codes25[ic])&16
+ const a=pts[id],b=pts[ib],c=pts[ic]
  if(!cut&&(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])>=0&&obj.material.side!==T.DoubleSide)continue
  const z=(a[2]+b[2]+c[2])/3
  const dot=normal.fromBufferAttribute(n,id).applyNormalMatrix(norm25).dot(sun)
@@ -132,12 +164,10 @@ function painter(){
  const color=0xff000000|(channel7(tint.b)<<16)|(channel7(tint.g)<<8)|channel7(tint.r)
  if(!cut)raster(a,b,c,color,w,h,activeTexture)
  else{
-  const poly=[]
-  for(const [p,q] of [[a,b],[b,c],[c,a]]){
-   if(p[2]>=.09)poly.push(p)
-   if((p[2]>=.09)!==(q[2]>=.09))poly.push(clip(p,q))
-  }
-  for(let t=2;t<poly.length;t++)raster(poly[0],poly[t-1],poly[t],color,w,h,activeTexture)
+  used25=out25=0
+  push25(a,b);push25(b,c);push25(c,a)
+  raster(poly25[0],poly25[1],poly25[2],color,w,h,activeTexture)
+  if(out25===4)raster(poly25[0],poly25[2],poly25[3],color,w,h,activeTexture)
  }
  }} })
  foliagePixels(pv,w,h);if(budget.tier>0)finishPixels(w,h)
