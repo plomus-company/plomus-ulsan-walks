@@ -189,7 +189,7 @@ function vista32(g,lift,width,height,rgba){
   }
  }
 }
-function relief9(el,course,link,explore=false){
+function relief9(el,course,link,explore=false,playing=false){
  const root=el.querySelector('#relief6')
  if(!root?.ownerDocument)return
  const opts=[field6[course]]
@@ -317,10 +317,24 @@ function relief9(el,course,link,explore=false){
  const free=document.createElement('button')
  free.type='button';free.id='freeX1'
  free.textContent=L6('자유 전망','Explore terrain','自由展望','自由探索')+' ↗'
- free.onclick=()=>openReliefX1(el,g,title(g))
+ const incoming=explore?readViewX2(location.search,opts.length):null
+ const see=state=>{
+  const url=location.origin+location.pathname+'?lang='+['ko','en','ja','zh-Hans'][li]+'&walk='+(course+1)+'&mode=explore'
+  openReliefX1(el,g,title(g),{state,sky:climate8,url,alt:g!==opts[0],resume:playing,play(a,changed){
+   if(changed)a.forEach((v,i)=>{
+    const t=el.querySelector('#sky8'+i)
+    if(t.selectedIndex!==v){t.selectedIndex=v;t.onchange()}
+   })
+   if(playing)el.close()
+   else el.querySelector('#start30').onclick()
+  }})
+ }
+ free.onclick=()=>see()
  bar.appendChild(free)
- slider.oninput=schedule;choose(0)
- if(explore)free.onclick()
+ const quick=el.querySelector('#quickX2')
+ quick.onclick=()=>see()
+ slider.oninput=schedule;choose(incoming?.[0]||0)
+ if(explore)see(incoming)
 }
 // KW-X1. All coordinates below are offsets in metres from the grid centre.
 // No changes to the fictional path, saved photos, passport or measurement runs.
@@ -342,6 +356,35 @@ function reliefViewX1(g){
   u*=u*(3-2*u);v*=v*(3-2*v)
   return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v
  }
+// KW-X2. Keep physical surface samples separate from simulated light and colour.
+ let season=0,weather=0,light=0
+ const shades=new Float32Array(n*n)
+ function style(s,w,l){
+  if(![s,w,l].every(Number.isInteger)||s<0||s>4||w<0||w>3||l<0||l>3)return
+  season=s;weather=w;light=l
+  const gain=[[1,1,1],[1.11,.93,.85],[1.06,.72,.63],[.23,.31,.5]][l]
+  for(let i=0;i<h.length;i++){
+   const code=cover[i],t=palette[code]||palette[30],tree=code===10,field=code===40,grass=code===30||code===20||code===90
+   const x=i%n,z=Math.floor(i/n),patch=noise(x*.45,z*.45),v=patch*.65+.35*hash(x,z)
+   let tone=t
+   if(s===1){
+    if(tree)tone=v>.62?[227,179,180]:[82,134,73]
+    if(grass||field)tone=field?[169,177,103]:[146,174,98]
+   }else if(s===2){
+    if(tree)tone=[40,95,67]
+    if(grass||field)tone=field?[120,159,76]:[108,150,92]
+   }else if(s===3){
+    if(tree)tone=v<.33?[69,98,76]:v>.61?[178,67,36]:[187,106,48]
+    if(grass||field)tone=field?[209,164,78]:[174,135,78]
+   }else if(s===4){
+    if(tree)tone=v>.45?[148,169,176]:[85,109,119]
+    if(field||grass||code===60)tone=[221,232,237]
+    if(code===50)tone=[200,209,213]
+   }
+   const shade=shades[i],shadeWet=weather===2?.73:weather===1?.88:1
+   for(let c=0;c<3;c++)colors[3*i+c]=tone[c]*shade*gain[c]*shadeWet
+  }
+ }
  const pos={x:0,z:0,yaw:0,lift:32,tilt:0}
  const top={x:0,z:0,h:h[mid*n+mid]},bottom={...top}
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -355,8 +398,9 @@ function reliefViewX1(g){
   const gx=(east-west)/(2*step),gz=(south-north)/(2*step)
   const sun=(.67+.62*gx-.406*gz)/Math.sqrt(1+gx*gx+gz*gz)
   const shade=cover[i]===80?1:ao[i]*(.52+.82*Math.max(0,sun))
-  for(let c=0;c<3;c++)colors[3*i+c]=p[c]*shade
+  shades[i]=shade
  }
+ style(0,0,0)
  function move(x,z){
   if(Number.isFinite(x)&&Number.isFinite(z)){
    pos.x=cap(-limit,limit,x);pos.z=cap(-limit,limit,z)
@@ -379,10 +423,17 @@ function reliefViewX1(g){
  function render(w,H,pixels,fast=false){
   const eye=groundSample9(g,pos.x,pos.z)+pos.lift
   const a=pos.yaw*rad,si=Math.sin(a),co=Math.cos(a),f=w*.536,line=(.39+pos.tilt)*H
+  const night=light===3,dusk=light===2,dawn=light===1,grey=weather!==0
+  const haze=night?[45,62,92]:grey?[174,193,202]:dusk?[255,166,120]:dawn?[253,216,177]:[201,219,227]
+  const zenith=night?[4,12,35]:grey?[96,123,145]:dusk?[79,85,149]:dawn?[98,164,209]:[65,136,195]
+  const scatter=[.00054,.0027,.00123,.00163][weather]
+  const sx=dawn?.98:-.98,sz=dawn?-.199:.199
+  const glow=night?.24:grey?.15:1
   for(let col=0;col<w;col++){
    const r=(col+.5-w*.5)/f,vx=si+r*co,vz=-co+r*si
    const end=Math.min((edge-Math.sign(vx)*pos.x)/Math.abs(vx),(edge-Math.sign(vz)*pos.z)/Math.abs(vz))
-   const sun=Math.max(0,(-.836*vx+.549*vz)/Math.sqrt(1+r*r)),glare=sun**24
+   const inv=1/Math.sqrt(1+r*r),sun=Math.max(0,(sx*vx+sz*vz)*inv),glare=sun**24*glow
+   const dx2=2*(1-sun),sxSky=3*vx*inv,szSky=3*vz*inv
    let ceiling=H,last=H,lastDepth=0,R=0,G=0,B=0
    for(let d=1;d<end&&ceiling;d+=fast?Math.min(14,3+d*.045):Math.min(8,1.25+d*.025)){
     const u=mid+(pos.x+d*vx)/step,v=mid+(pos.z+d*vz)/step
@@ -394,7 +445,7 @@ function reliefViewX1(g){
     const tree=code===10,urban=code===50
     let tint=0,crown=0
     if(!water){
-     const v=noise(xx*.17,zz*.17),j=noise(xx*.045,zz*.045)
+     const v=noise(xx*.17,zz*.17),j=fast?.5:noise(xx*.045,zz*.045)
      if(tree){
       crown=4.7*(v-.55)+1.3*(j-.5)
       tint=(v-.53)*72+(j-.5)*37
@@ -413,37 +464,72 @@ function reliefViewX1(g){
     }
     const altitude=crown*Math.min(1,Math.max(0,(d-12)*.04))+q*h[p]+b*h[p+1]+c*h[p+n]+e*h[p+n+1]
     const y=line+(eye-altitude)*f/d,stop=cap(0,H,Math.round(y))
-    const fog=Math.min(1,.018+.00054*d+.00000022*d*d+Math.max(0,1-(end-d)/80))
-    const red=(q*colors[l]+b*colors[l+3]+c*colors[m]+e*colors[m+3])*(1-fog)+fog*(196+25*glare)
-    const green=(q*colors[l+1]+b*colors[l+4]+c*colors[m+1]+e*colors[m+4])*(1-fog)+fog*(216+16*glare)
-    const blue=(q*colors[l+2]+b*colors[l+5]+c*colors[m+2]+e*colors[m+5])*(1-fog)+fog*225
+    const fog=Math.min(1,.018+scatter*d+.00000022*d*d+Math.max(0,1-(end-d)/80))
+    const red=(q*colors[l]+b*colors[l+3]+c*colors[m]+e*colors[m+3])*(1-fog)+fog*(haze[0]+25*glare)
+    const green=(q*colors[l+1]+b*colors[l+4]+c*colors[m+1]+e*colors[m+4])*(1-fog)+fog*(haze[1]+16*glare)
+    const blue=(q*colors[l+2]+b*colors[l+5]+c*colors[m+2]+e*colors[m+5])*(1-fog)+fog*haze[2]
     while(ceiling>stop){
      const row=--ceiling,k=cap(0,1,(row+.5-y)/Math.max(.001,last-y))
      const depth=d+(lastDepth-d)*k,idx=4*(row*w+col)
      const east=pos.x+vx*depth,south=pos.z+vz*depth
-     const grain=hash(Math.floor(east*2.3),Math.floor(south*2.3))-.5
+     const grain=fast?0:hash(Math.floor(east*2.3),Math.floor(south*2.3))-.5
      const small=grain*(tree?49:22)
-     const wave=water?Math.sin(east*.43+south*1.6+2*grain)*Math.cos(east*.97-south*.26)+.24*Math.sin(depth*4.75+east+grain*2):0
+     const wave=water&&!fast?Math.sin(east*.43+south*1.6+2*grain)*Math.cos(east*.97-south*.26)+.24*Math.sin(depth*4.75+east+grain*2):0
      const texture=water?wave*(9+glare*14)+glare*29+Math.min(46,d*.42):tint+small*Math.min(1,175/depth)
-     const detail=texture*(1-fog)*Math.min(1,520/depth)
-     pixels[idx]=red+k*(R-red)+detail;pixels[idx+1]=green+k*(G-green)+detail
-     pixels[idx+2]=blue+k*(B-blue)+detail;pixels[idx+3]=255
+     const detail=texture*(1-fog)*Math.min(1,520/depth)*(night?.32:1)
+     const lights=night&&urban&&(fast?hash(Math.floor(east),Math.floor(south))>.89:grain>.39)&&hash(Math.floor(east/6),Math.floor(south/6))>.6?(1-fog)*152:0
+     const glint=water&&!grey?(dusk||dawn?1:night?.46:.1)*glare*(.46+.54*wave)*96:0
+     pixels[idx]=red+k*(R-red)+detail+lights+glint;pixels[idx+1]=green+k*(G-green)+detail+lights*.69+glint*.41
+     pixels[idx+2]=blue+k*(B-blue)+detail+lights*.3;pixels[idx+3]=255
     }
     R=red;G=green;B=blue;last=y;lastDepth=d
    }
    while(ceiling){
     const row=--ceiling,k=cap(0,1,(line-row)/(.54*H)),p=4*(row*w+col)
-    const cloud=k<=.03?0:Math.min(1,Math.max(0,(noise(3*vx/(k+.04),3*vz/(k+.04))+.44*noise(8*vx/(k+.04),8*vz/(k+.04))-.82)*2.3))*k
-    const shine=glare*Math.max(0,1-1.5*Math.abs(k-.19))+cloud*1.44
-    pixels[p]=201-136*k+shine*55;pixels[p+1]=219-83*k+shine*39;pixels[p+2]=227-32*k+shine*18;pixels[p+3]=255
+    const altitude=(line-row)/f*inv
+    const cloud=k<=.03||fast?0:Math.min(1,Math.max(0,(noise(sxSky/(altitude+.04),szSky/(altitude+.04))+.44*noise(2.7*sxSky/(altitude+.04),2.7*szSky/(altitude+.04))-.79)*2.3))*k
+    const delta=altitude-(dusk||dawn?.135:.29),radius=dx2+delta*delta
+    const disc=grey?0:Math.min(1,Math.max(0,(.00142-radius)*3800))
+    const halo=.012*glow/(radius+.006)
+    const star=night&&!grey&&k>.26&&hash(Math.floor(vx*inv*442),Math.floor(vz*inv*442)+Math.floor(altitude*260)*900)>.998?150*k:0
+    const warm=disc*213+star+cloud*(night?21:grey?45:72)
+    pixels[p]=haze[0]+(zenith[0]-haze[0])*k+warm+halo*78
+    pixels[p+1]=haze[1]+(zenith[1]-haze[1])*k+warm*.91+halo*49
+    pixels[p+2]=haze[2]+(zenith[2]-haze[2])*k+warm*.81+halo*21;pixels[p+3]=255
+   }
+  }
+  if(weather>=2){
+   const snow=weather===3
+   for(let i=0;i<w*H/830;i++){
+    const x=5+Math.floor(hash(i,95)*(w-7)),y=Math.floor(hash(i,96)*(H-9)),size=hash(i,94)
+    const length=snow?1+Math.round(size*w/430):3+Math.round(size*w/140)
+    for(let j=0;j<length;j++){
+     const idx=4*((y+j)*w+x-(snow?0:j>>2)),opacity=(.4+size*.47)*(snow?.92:.31)
+     for(let c=0;c<3;c++)pixels[idx+c]+=(244-pixels[idx+c])*opacity
+     if(snow&&size>.5)for(let c=0;c<3;c++)pixels[idx+c+4]=pixels[idx+c]
+    }
    }
   }
  }
- return {pos,move,orient,advance,render,sample,top,bottom,limit,colors}
+ return {pos,move,orient,advance,render,sample,top,bottom,limit,colors,style}
 }
-function openReliefX1(parent,g,title){
+function readViewX2(search,length){
+ try{
+  const a=new URLSearchParams(search).getAll('v2')
+  if(a.length!==1||a[0].length>64)return
+  const t=a[0].split(',')
+  if(t.length!==9||!t.every(k=>/^-?[0-9]{1,4}$/.test(k)))return
+  const q=t.map(Number),[alt,s,w,l,h,x,z,yaw,tilt]=q
+  if(alt>=0&&alt<length&&s>=0&&s<=4&&w>=0&&w<=3&&l>=0&&l<=3&&[2,32,140].includes(h)&&Math.abs(x)<=7200&&Math.abs(z)<=7200&&yaw>=0&&yaw<3600&&tilt>=-230&&tilt<=250)return q
+ }catch{}
+}
+function openReliefX1(parent,g,title,cfg={}){
  if(!parent.open||document.getElementById('kwX1'))return
  const el=document.createElement('dialog'),q=k=>el.querySelector('#'+k)
+ const pick=(id,label,opts)=>'<label>'+label+'<select id="'+id+'">'+opts.split('|').map(t=>'<option>'+t+'</option>').join('')+'</select></label>'
+ const seasons=pick('foliageX',L6('계절','Season','季節','季节'),L6('기본|봄|여름|가을|겨울','Default|Spring|Summer|Fall|Winter','標準|春|夏|秋|冬','默认|春|夏|秋|冬'))
+ const skies=pick('weatherX',L6('날씨','Sky','天気','天气'),L6('맑음|안개|비|눈','Clear|Mist|Rain|Snow','晴れ|霧|雨|雪','晴|雾|雨|雪'))
+ const lights=pick('lightX',L6('빛','Light','光','光线'),L6('낮|아침|노을|밤','Day|Dawn|Dusk|Night','昼|朝|夕暮れ|夜','白天|清晨|黄昏|夜晚'))
  const name=L6('자유 전망','Explore terrain','自由展望','自由探索')
  const closeText=L6('닫기','Close','閉じる','关闭')
  const hint=L6('풍경을 끌어 둘러보고 지도에서 위치를 고르세요.','Drag to look around. Tap the map to move.','ドラッグで見回し、地図をタップして移動。','拖动画面环视，点按地图移动。')
@@ -460,11 +546,13 @@ function openReliefX1(parent,g,title){
  '#kwX1 .lineX{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#kwX1 .lineX button{flex:auto}#kwX1 #readX{color:#dffda9;margin:9px 0;text-align:center;font:600 14px/1.5 system-ui;font-variant-numeric:tabular-nums}#kwX1 p{color:#c0d6d4;font:13px/1.55 system-ui;text-align:left;margin:10px 0 0}#kwX1 a{color:#d4f3e4}'+
  '@media(max-width:340px){#kwX1 .footX{gap:7px}#kwX1 .padX{gap:3px}#kwX1 button{padding:6px}#kwX1 .headX b{font-size:15px}}'+
  '@media(min-width:600px) and (max-height:540px){#kwX1 .wideX{display:grid;grid-template-columns:1fr 210px;gap:12px}#kwX1 .footX{display:flex;flex-direction:column;gap:6px}#kwX1 #mapX{width:102px}#kwX1 .padX{width:100%}#kwX1 .padX button{min-height:38px}}'+
+ '#kwX1 [hidden]{display:none!important}#kwX1 .optionsX{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;color:#bee3d3;font-size:12px}#kwX1 select,#kwX1 input{display:block;width:100%;min-width:0;min-height:44px;margin-top:3px;padding:5px;border:1px solid #527f7c;border-radius:10px;background:#123738;color:white;font:16px system-ui;cursor:pointer;touch-action:manipulation}#kwX1 .optionsX label{min-width:0}#kwX1 #returnX{background:#cff594;color:#17372d}#kwX1 #noticeX{color:#daffa5}#kwX1 .actionsX{margin-bottom:3px}'+
  '</style><div class="headX"><b><small>PLOMUS　/　'+name+'</small>'+escape6(title)+'</b><button id="exitX" autofocus>'+closeText+' ×</button></div>'+
  '<div class="wideX"><div><div class="frameX"><canvas id="viewX" width="736" height="384" aria-label="'+hint+'"></canvas><span id="dirX"></span></div>'+
- '<div id="readX"></div><div class="lineX" id="liftX"></div><div class="lineX"><button id="highX">'+L6('높은 지점','High point','高い地点','高处')+'</button><button id="originX">'+L6('중심 복귀','Recenter','中心に戻る','回到中心')+'</button><button id="lowX">'+L6('낮은 지점','Low point','低い地点','低处')+'</button></div></div>'+
+ '<div id="readX"></div><div class="optionsX">'+seasons+skies+lights+'</div><div class="lineX" id="liftX"></div><div class="lineX"><button id="highX">'+L6('높은 지점','High point','高い地点','高处')+'</button><button id="originX">'+L6('중심 복귀','Recenter','中心に戻る','回到中心')+'</button><button id="lowX">'+L6('낮은 지점','Low point','低い地点','低处')+'</button></div></div>'+
  '<div class="footX"><canvas width="214" height="214" id="mapX" aria-label="'+L6('북쪽이 위인 위치 지도','North-up locator map','北が上の地図','上北方位图')+'"></canvas><div class="padX"></div></div></div>'+
- '<p>'+hint+'　W A S D · Q E</p><p>'+note+' '+design+' <a target="_blank" rel="noopener noreferrer" href="./credits.txt">Copernicus DEM · ESA WorldCover 2021 ↗</a></p>'
+ '<div class="lineX actionsX"><button id="copyX"></button><button id="returnX"></button></div><div id="noticeX" role="status"></div><input readonly hidden id="manualX" aria-labelledby="noticeX">'+
+ '<p>'+(cfg.play?L6('산책 버튼을 누르면 선택한 계절과 날씨, 빛을 산책에 적용합니다. 전망 위치는 옮기지 않습니다.','The walk button applies your scene settings, keeping the route position separate.','散策ボタンで季節・天気・光を反映します。展望の位置は引き継ぎません。','漫步按钮将应用季节、天气和光线，不改变路线位置。')+' ':'')+hint+'　W A S D · Q E</p><p>'+note+' '+design+' <a target="_blank" rel="noopener noreferrer" href="./credits.txt">Copernicus DEM · ESA WorldCover 2021 ↗</a></p>'
  document.body.appendChild(el)
  const view=q('viewX'),map=q('mapX'),ctx=view.getContext('2d'),pen=map.getContext('2d')
  if(!ctx||!pen){el.remove();return}
@@ -473,11 +561,56 @@ function openReliefX1(parent,g,title){
  const m=mini.getContext('2d')
  if(!m){el.remove();return}
  const raster=m.createImageData(g.n,g.n)
- for(let i=0;i<g.h.length;i++){
-  for(let k=0;k<3;k++)raster.data[4*i+k]=world.colors[i*3+k]
-  raster.data[i*4+3]=255
+ // KW-X2 preview changes are local until Walk is chosen.
+ const sel=['foliageX','weatherX','lightX'].map(q)
+ const share=q('copyX'),status=q('noticeX'),manual=q('manualX')
+ const textCopy=L6('전망 링크 복사','Copy view link','展望リンクをコピー','复制景观链接')
+ share.textContent=textCopy
+ share.hidden=!cfg.url
+ const walk=q('returnX')
+ walk.hidden=!cfg.play
+ walk.textContent=cfg.resume?L6('산책으로 복귀','Return to walk','散策に戻る','返回漫步'):L6('이 코스 걷기','Walk this route','このコースを歩く','漫步此路线')
+ const climate=cfg.sky||[0,0,0],state=cfg.state
+ const preset=state?state.slice(1,4):[climate[0],climate[1],climate[2]===4?0:climate[2]]
+ if(state){
+  world.move(state[5]/10,state[6]/10)
+  p.lift=state[4];world.orient(state[7]/10,state[8]/1000)
  }
- m.putImageData(raster,0,0)
+ let edits=0
+ const values=()=>sel.map(e=>e.selectedIndex)
+ const forget=()=>{edits++;manual.hidden=true;status.textContent=''}
+ sel.forEach((e,i)=>{
+  e.selectedIndex=preset[i]
+  e.onchange=()=>{updateStyle();stop()}
+ })
+ function updateStyle(){
+  world.style(...values())
+  for(let i=0;i<g.h.length;i++){
+   for(let k=0;k<3;k++)raster.data[4*i+k]=world.colors[i*3+k]
+   raster.data[i*4+3]=255
+  }
+  m.putImageData(raster,0,0)
+ }
+ updateStyle()
+ share.onclick=async()=>{
+  stop()
+  const query=[cfg.alt?1:0,...values(),p.lift,Math.round(p.x*10),Math.round(p.z*10),Math.round(p.yaw*10)%3600,Math.round(p.tilt*1000)].join(',')
+  const url=cfg.url+'&v2='+query
+  const before=edits
+  try{
+   await navigator.clipboard.writeText(url)
+   if(!disposed&&before===edits)status.textContent=L6('링크를 복사했습니다.','Link copied.','コピーしました。','链接已复制。')
+  }catch{
+   if(disposed||before!==edits)return
+   status.textContent=L6('아래 링크를 복사하세요.','Copy the link below.','下のリンクをコピーしてください。','请复制下方的链接。')
+   manual.hidden=false;manual.value=url;manual.focus();manual.select()
+  }
+ }
+ walk.onclick=()=>{
+  if(!el.open||!cfg.play||!parent.open)return
+  const a=values()
+  el.close();cfg.play(a,!!state||a.some((v,i)=>v!==preset[i]))
+ }
  const pad=el.querySelector('.padX'),moves=new Map(),keys=new Set(),buttons=[]
  let raf=0,last=0,drag=null,disposed=false,buffer,detail=0,low=false
  function paint(fast){
@@ -515,6 +648,7 @@ function openReliefX1(parent,g,title){
   if(moves.size||keys.size)raf=requestAnimationFrame(frame)
  }
  function request(){
+  forget()
   if(!raf&&!disposed){last=performance.now();raf=requestAnimationFrame(frame)}
  }
  function stop(){
@@ -653,7 +787,7 @@ function fieldPanel6(course,playing=false,explore=false){
  const link=(src,txt)=>'<a target="_blank" rel="noopener noreferrer" href="'+escape6(src)+'">'+escape6(txt)+'</a>'
  const viewW5=playing?L6('현장 사진과 비교','Compare with location photo','現地写真と比較','与实景对比'):L6('사진 크게 보기','Enlarge photo','写真を拡大','放大照片')
  const credit=photo?'<img alt="'+escape6(photo.place)+'" src="./'+photo.file+'"><button type="button" id="compareW5" style="display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin:6px 0;border:1px solid #578985;border-radius:12px;background:#1a4545;color:#e8ffeb;font-size:14px;font-weight:650">↗　'+viewW5+'</button><div class="source6">'+link(photo.url,photo.name)+' · '+escape6(photo.author)+' · '+link(photo.licenseUrl,photo.license)+' · Wikimedia Commons</div>':''
- el.innerHTML='<div class="heading6"><div><small>KOREA WALKS  /  FIELD NOTES</small><h2>'+escape6(li?D.places[course].name:photo?.place||terrain.name)+'</h2></div><button id="close6" aria-label="'+L6('닫기','Close','閉じる','关闭')+'">×</button></div>'+credit+
+ el.innerHTML='<div class="heading6"><div><small>KOREA WALKS  /  FIELD NOTES</small><h2>'+escape6(li?D.places[course].name:photo?.place||terrain.name)+'</h2></div><button id="close6" aria-label="'+L6('닫기','Close','閉じる','关闭')+'">×</button></div><div class="runs8"><button id="quickX2" style="background:#c9f699;color:#102f24">↗　'+L6('사계절 자유 전망','Seasonal views','四季の自由展望','四季自由探索')+'</button></div>'+credit+
  '<div class="data6"><b>'+L6('지형','Relief','地形','地形')+' · '+escape6(terrain.name)+'</b><span>'+terrain.lat.toFixed(3)+'° N　'+terrain.lon.toFixed(3)+'° E</span></div>'+
  '<div id="relief6"></div><p>'+L6('30 m 간격으로 본 지표입니다. 나무와 건물이 포함되며 화면의 높이는 과장했습니다. 산책길은 가상 코스입니다.','30 m surface grid including trees and buildings. Heights are exaggerated. Fictional trail.','樹木や建物を含む30 m間隔の表層です。高さを強調した仮想コースです。','30 米间隔的地表包含树木与建筑。高度已夸大，步道为虚构。')+'</p>'+
  '<div class="source6">Copernicus DEM GLO-30 · ESA WorldCover 2021 · '+link('./credits.txt',L6('출처와 이용 조건','Sources & terms','出典と利用条件','来源与使用条款'))+'</div>'+
@@ -665,7 +799,7 @@ function fieldPanel6(course,playing=false,explore=false){
  q('#close6').onclick=close
  if(!playing)q('#run6').onclick=()=>{close();requestAnimationFrame(()=>bench6(course))}
  el.showModal()
- relief9(el,course,link,explore)
+ relief9(el,course,link,explore,playing)
 }
 // Only the interval between actual animation callbacks is reported as FPS.
 // A WebGL render call submits commands, it does not time GPU completion.
