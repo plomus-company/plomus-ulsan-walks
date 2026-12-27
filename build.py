@@ -42,3 +42,9 @@ for key,value in json.loads(P('assets/scenery.json').read_text()).items():
 atlas=base64.b64decode(P('assets/surfaces.b64').read_text(),validate=True)
 assert atlas[8:12]==b'WEBP'
 (target/'surfaces.webp').write_bytes(atlas)
+
+# Keep photographs in separate files, independent of the initial JS bundle.
+for file,photo in json.loads(P('assets/field.json').read_text()).items():
+ assert file in ['field-%d.jpg'%i for i in range(12)]
+ (target/file).write_bytes(base64.b64decode(photo,validate=True))
+shutil.copyfile('assets/credits.txt',target/'credits.txt')

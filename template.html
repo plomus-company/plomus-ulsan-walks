@@ -157,4 +157,31 @@ body:not(.play) #ui>#quality5{position:absolute;right:5%;top:calc(max(4.5%,env(s
 @media(max-width:720px){#quality5{min-height:36px;font-size:13px;padding:0 10px}.menu #quality5{bottom:calc(100% + 6px)}body:not(.play) #ui>#quality5{right:4vw;top:auto;bottom:calc(max(6%,env(safe-area-inset-bottom)) + 165px)}}
 @media(max-height:675px){body:not(.play) #ui>#quality5{top:auto;bottom:calc(6% + 130px)}}
 @media(max-height:520px) and (orientation:landscape){body:not(.play) #ui>#quality5{bottom:auto;top:20%;right:4%}#quality5{min-height:32px;font-size:12px}.menu #quality5{bottom:calc(100% + 3px)}}
+#field6,button.peek6{display:inline-flex;align-items:center;gap:7px;min-height:40px;border-radius:32px;padding:0 15px;font:650 14px system-ui;letter-spacing:-.02em;color:#fff;background:#102e35e6;border:1px solid #ffffff57;box-shadow:0 2px 9px #05191d25;pointer-events:auto;cursor:pointer;white-space:nowrap}
+#field6::before,button.peek6::before{content:"";width:13px;height:10px;border-radius:3px;border:1.5px solid #d8faab;background:linear-gradient(135deg,transparent 50%,#d8faab 51%) 1px 3px/8px 8px no-repeat,linear-gradient(45deg,#d8faab 50%,transparent 51%) 8px 3px/7px 8px no-repeat}
+.menu footer:before{display:none}
+.menu #field6{position:absolute;left:0;bottom:calc(100% + 10px)}
+button.peek6{position:absolute;right:5%;top:calc(max(4.5%,env(safe-area-inset-top)) + 62px);min-height:36px;font-size:13px;z-index:2}
+.scenic .peek6,#ui:has(#snap) .peek6,.play #ui:has(#needle) .peek6{display:none}
+body:not(.play) #ui>#field6{position:absolute;right:5%;top:calc(max(4.5%,env(safe-area-inset-top)) + 113px);z-index:3}
+.field6{font:14px/1.5 system-ui;color:#edf7f4;border:1px solid #ffffff33;border-radius:24px;background:#10272b;width:min(92vw,530px);padding:20px;margin:auto;max-height:88vh;max-height:88dvh;overflow:auto;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;box-shadow:0 20px 100px #01181cab}
+.field6::backdrop{background:#031b22b5;backdrop-filter:blur(5px)}
+.field6 *{touch-action:pan-y}
+.field6 .heading6,.field6 .data6,.meter6{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.field6 .heading6 small{letter-spacing:.17em;color:#c3ef9f;font-weight:750;font-size:10px}
+.field6 .heading6 h2{font-size:23px;color:white;margin:2px 0 12px;letter-spacing:-.045em;line-height:1.35;text-shadow:none}
+.field6 #close6,.meter6 button{width:40px;height:40px;border:0;border-radius:50%;background:#ffffff1a;color:white;font:23px system-ui;padding:0;display:grid;place-items:center;flex:none}
+.field6 img{display:block;background:#051c20;width:100%;height:auto;max-height:34vh;object-fit:contain;border-radius:12px}
+.field6 .source6,.field6 p{font-size:12px;color:#bed0ce;margin:8px 0 0;overflow-wrap:anywhere;text-align:left;line-height:1.55}
+.field6 a{color:#d8f5f0;text-underline-offset:2px}
+.field6 .data6{margin-top:18px;color:#fbfffa;flex-wrap:wrap;gap:4px}
+.field6 .data6 span{font-size:12px;color:#c5d6d5}
+#relief6 svg{display:block;height:clamp(82px,15vh,145px);width:100%}
+.field6 #run6{width:100%;border-radius:14px;font:700 15px system-ui;min-height:48px;background:#ddffa5;color:#0d2b29;border:none;margin-top:18px;justify-content:center}
+.field6 #stats6{text-align:center;color:#deffb8}
+.meter6{position:fixed;z-index:1000;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:6px 8px 6px 18px;background:#112e35ed;color:white;font:700 15px system-ui;border-radius:30px;pointer-events:auto;white-space:nowrap}
+@media(max-width:720px){#field6,.peek6{min-height:36px;font-size:13px;padding:0 10px}.menu #field6{bottom:calc(100% + 6px)}body:not(.play) #ui>#field6{right:auto;left:4vw;top:auto;bottom:calc(max(6%,env(safe-area-inset-bottom)) + 165px)}}
+@media(max-width:720px) and (max-height:675px){body:not(.play) #ui>#field6{bottom:calc(6% + 130px)}}
+@media(max-height:520px) and (orientation:landscape){#field6{font-size:12px;min-height:32px}.menu #field6{bottom:calc(100% + 3px)}body:not(.play) #ui>#field6{bottom:auto;top:calc(20% + 37px);right:4%;left:auto}.field6 img{max-height:56vh}}
+
 </style><body><div id="vista" aria-hidden="true"></div><canvas></canvas><main id="ui"></main><script>/*GAME*/</script></body></html>

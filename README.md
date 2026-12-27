@@ -42,7 +42,7 @@
 
 ## 실시간 3D 산책
 
-캐릭터의 어깨와 골반, 무릎과 발목은 걸음에 맞춰 움직입니다. 배경 사진은 메뉴 표지에만 사용하며 실제 탐험에서는 시점에 맞춰 입체 공간을 그립니다. 지역 특색을 살린 게임용 지형과 건물이므로 실제 통행로, 지형 측량, 문화재 복원 자료와는 차이가 있습니다.
+캐릭터의 어깨와 골반, 무릎과 발목은 걸음에 맞춰 움직입니다. 실사진은 표지와 현장 자료에서 제공하며 실제 탐험에서는 시점에 맞춰 입체 공간을 그립니다. 지역 특색을 살린 게임용 지형과 건물이므로 실제 통행로, 지형 측량, 문화재 복원 자료와는 차이가 있습니다.
 
 왼쪽 원을 움직이거나 WASD와 방향키로 경로 안에서 앞뒤와 좌우로 걸을 수 있습니다. 화면을 끌어서 둘러보세요. Q와 E로 좌우 회전하고 V로 1인칭과 3인칭을 바꿀 수 있습니다. 정면 버튼으로 시선을 되돌리고, 자동 걷기 버튼이나 스페이스 키로 이동을 시작하고 멈춥니다. 보석을 수집하고 도착 후 화면을 끌어 촬영 각도를 정하세요. 흰 선이 노란 칸에 올 때 셔터를 누르면 현재 3D 구도가 여권 사진에 담깁니다.
 
@@ -68,3 +68,49 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 이 저장소는 [울산 사이트](https://plomus-ulsan-walks.just-chord-2350.chatgpt.site/) 전용입니다. 전국 목록은 사이트 사이를 이동하는 링크입니다. 저장 기록은 브라우저와 사이트별로 관리합니다. 병합한 변경은 운영자가 이 지역의 빌드만 검수해 따로 게시합니다. 자동 배포는 설정하지 않았습니다.
 
 실제 길찾기용 지도가 아닌 탐험 게임입니다. [자료 출처와 창작 원칙](docs/LOCAL_GUIDE.md) · [Three.js 라이선스](THREE-LICENSE.txt)
+
+
+## 현장 사진과 지형
+
+산책로를 선택한 다음 현장 자료를 열면 실제 사진과 축소 지형, 저작자 정보를 볼 수 있습니다. 표지 일부는 AI로 제작했습니다. 실제 사진은 Wikimedia Commons 제공 축소본이며 원본을 열어 확인할 수 있습니다. 게임용 3D 모형과 보행 동선은 창작물입니다. 화면 비율에 맞춰 일부가 잘리거나 크기가 조정될 수 있습니다. JPEG 변환 및 크기 변경본에도 각 사진의 기존 라이선스를 유지합니다.
+
+- 간절곶 · Ganjeolgot, Ulsan on August 16th, 2018.jpg · Choi2451 · CC BY-SA 4.0
+  - https://commons.wikimedia.org/wiki/File:Ganjeolgot,_Ulsan_on_August_16th,_2018.jpg
+  - https://creativecommons.org/licenses/by-sa/4.0/
+- 대왕암공원 · KU-Dwa5.jpg · Dittwjfsdgkvkdjg · CC BY-SA 3.0
+  - https://commons.wikimedia.org/wiki/File%3AKU-Dwa5.jpg
+  - https://creativecommons.org/licenses/by-sa/3.0/
+- 태화강 십리대숲 · Taehwa River Bamboo Grove(Seepri), Ulsan.jpg · Choi2451 · CC BY-SA 3.0
+  - https://commons.wikimedia.org/wiki/File%3ATaehwa_River_Bamboo_Grove%28Seepri%29%2C_Ulsan.jpg
+  - https://creativecommons.org/licenses/by-sa/3.0/
+
+## 지형 자료와 이용 조건
+
+삼각형 지형에 쓰는 높이값은 각 관광지 또는 인근 대표 지점을 중심으로 가로세로 약 8 km를 잘라 250 m 간격으로 다시 표본화한 근사 자료입니다. 33×33 격자의 위쪽이 북쪽, 왼쪽이 서쪽입니다. 가까운 서울 명소들은 같은 지역의 중심점을 공유하기도 합니다. 좌표는 지형 선택용으로 반올림했습니다.
+
+- 원자료는 Jonathan de Ferranti의 [Viewfinder Panoramas 3″ DEM](https://viewfinderpanoramas.org/dem3.html)입니다. 주로 2000년 우주왕복선 레이더 지형 관측(SRTM)에 기초하고 일부 누락 구역을 보완한 자료입니다.
+- 높이맵은 [Jaanga Terrain DE3](https://github.com/jaanga/terrain-de3-96-127)에서 제공하는 줌 7 타일입니다. [Jaanga Terrain](https://github.com/jaanga/terrain) 프로젝트의 저작권 고지는 아래와 같습니다.
+- 8비트로 변환된 지형을 해수면 및 한라산·지리산·설악산 등 국내 산의 높이 분포에 맞춰 회색값 3을 해수면, 한 단계당 약 20 m로 추정해 환산했습니다. 음수는 0으로 처리하고 격자점 사이를 이중선형으로 보간했습니다. 낮은 구릉, 좁은 봉우리, 해안 절벽은 실제보다 낮거나 평평할 수 있습니다. 거리나 높이를 정밀하게 측량하거나 길을 찾는 용도로 사용할 수 없습니다.
+- [원작자의 이용 조건](https://viewfinderpanoramas.org/index.html)에 따라 변환물에 출처와 링크를 표시합니다. 제한적 상업 이용이 허용되며 대규모 복제는 원작자에게 먼저 문의해야 합니다. 원본 DEM이나 타일을 통째로 재배포하지 않습니다. 게임 코드에 적용하는 라이선스와 별도로 원자료 조건을 지켜 주세요.
+
+### Jaanga Terrain
+
+Copyright © 2014 Jaanga authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

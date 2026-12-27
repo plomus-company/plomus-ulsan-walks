@@ -59,8 +59,8 @@ function postcard(){
 function menu(idx=i){
  lensOpen=false;lensZoom=1
  mode='menu';i=idx;go=false;hold=0;keys={};taken=[false,false,false];dirty=true;ui.className='menu';cv.style.visibility='hidden';if(skyLayer)skyLayer.style.display='none'
- ui.innerHTML='<div class="panorama" style="background-position:'+focusX[i]+'% center;background-image:url(./scenery-'+i+'.webp)" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+button('regions',symbol4('regions')+'전국 여행')+button('album',symbol4('album')+'여권 '+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+' 한 바퀴</h1><p>'+D.tag+'</p><div class="caption4">'+symbol4('pin')+D.places[i].name+'<i></i>'+D.places[i].en+'</div></article><footer data-label="실시간 3D 산책　·　표지는 AI 이미지"><button id="quality5"></button><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+symbol4(['sun','dusk','moon'][n])+(pics[n]?'✓ ':'')+times[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play','3D로 걷기'+symbol4('play'),'gold')+'</footer>'
- D.places.forEach((p,n)=>{const b=$('#course'+n);b.style.setProperty?.('--photo','url(./scenery-'+n+'.webp)');b.setAttribute?.('aria-pressed',String(i===n));bind('course'+n,()=>menu(n))});bind('play',play);bind('album',album);bind('regions',directory);qualityControl($('#quality5'))
+ ui.innerHTML='<div class="panorama" style="background-position:'+(photos6[i]?50:focusX[i])+'% center;background-image:url(./'+cover6(i)+')" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+button('regions',symbol4('regions')+'전국 여행')+button('album',symbol4('album')+'여권 '+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+' 한 바퀴</h1><p>'+D.tag+'</p><div class="caption4">'+symbol4('pin')+D.places[i].name+'<i></i>'+D.places[i].en+'</div></article><footer ><button id="field6">'+(photos6[i]?"현장 사진 · 지형":"AI 표지 · 지형")+'</button><button id="quality5"></button><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+symbol4(['sun','dusk','moon'][n])+(pics[n]?'✓ ':'')+times[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play','3D로 걷기'+symbol4('play'),'gold')+'</footer>'
+ D.places.forEach((p,n)=>{const b=$('#course'+n);b.style.setProperty?.('--photo','url(./'+cover6(n)+')');b.setAttribute?.('aria-pressed',String(i===n));bind('course'+n,()=>menu(n))});bind('play',play);bind('album',album);bind('regions',directory);bind('field6',()=>fieldPanel6(i));qualityControl($('#quality5'))
 }
 function directory(){
  sheet('전국 여행','<p>지역마다 다른 코스가 열려요. 여권은 각 사이트의 이 브라우저에 저장됩니다.</p><div class="links">'+destinations.map(o=>o.slug===D.slug?'<b>'+o.name+'</b>':'<a href="'+o.url+'">'+o.name+'</a>').join('')+'</div><p>명소와 이동 경로를 게임용으로 재구성했습니다.</p><details><summary>관광 자료</summary>'+D.sources.map((url,n)=>'<a href="'+encodeURI(url)+'" target="_blank" rel="noopener noreferrer">자료 '+(n+1)+'</a> ').join('')+'</details>',()=>menu())
@@ -82,8 +82,8 @@ function play(){
  lensOpen=false;lensZoom=1
  mode='walk';scene(i);cv.style.visibility='visible';ui.className='walk';taken=[false,false,false];release()
  go=false;x=0;z=56;miss=false;dirty=true;stepCount=0
- ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',firstView?'3인칭':'1인칭')+'<button id="lens" aria-label="풍경 촬영" title="풍경 촬영">'+symbol4('lens')+'</button><button id="home" aria-label="홈" title="홈">'+symbol4('home')+'</button>'+'</div></header><aside id="cue" role="status">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id="stick" role="group" aria-label="방향 조작"><div id="stickDot"></div></div><div class="actions">'+button('orient',symbol4('orient')+'정면')+button('pause','자동 걷기')+'</div></footer><div class="lens4"><button id="closeLens" aria-label="촬영 끝내기">'+symbol4('closeLens')+'</button><span>'+site.name+'</span><div>'+button('glass','1×')+'<button id="shutter4" aria-label="풍경 사진 저장"></button><b>사진 저장</b></div></div>'
- bind('lens',toggleLens);bind('closeLens',toggleLens);bind('shutter4',postcard)
+ ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',firstView?'3인칭':'1인칭')+'<button id="lens" aria-label="풍경 촬영" title="풍경 촬영">'+symbol4('lens')+'</button><button id="home" aria-label="홈" title="홈">'+symbol4('home')+'</button>'+'</div></header><button class="peek6" id="peek6">현장 자료</button><aside id="cue" role="status">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id="stick" role="group" aria-label="방향 조작"><div id="stickDot"></div></div><div class="actions">'+button('orient',symbol4('orient')+'정면')+button('pause','자동 걷기')+'</div></footer><div class="lens4"><button id="closeLens" aria-label="촬영 끝내기">'+symbol4('closeLens')+'</button><span>'+site.name+'</span><div>'+button('glass','1×')+'<button id="shutter4" aria-label="풍경 사진 저장"></button><b>사진 저장</b></div></div>'
+ bind('peek6',()=>{if(go)pause();release();fieldPanel6(i,true)});bind('lens',toggleLens);bind('closeLens',toggleLens);bind('shutter4',postcard)
  bind('glass',()=>{lensZoom=lensZoom===1?1.5:lensZoom===1.5?2:1;$('#glass').textContent=lensZoom+'×';dirty=true})
  bind('switch',viewpoint);bind('home',()=>menu());bind('pause',pause)
  bind('orient',()=>{viewPitch=viewYaw=0;dirty=true})
@@ -177,17 +177,17 @@ function snap(){
  bind('next',()=>{if(count()===3){menu();album()}else{let k=(i+1)%3;while(pics[k])k=(k+1)%3;menu(k)}})
  }))
 }
-function tick(dt,t){
+function tick(dt,t){if(inspecting6||running6)return;
  clock+=dt;moving=false
  if(mode==='walk')stepWalk(dt)
   if(mode==='camera'){phase+=dt*2;$('#needle').style.left=(50+Math.sin(phase)*49)+'%'}
  if(mode==='menu')return
- if(dirty||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:46))){
+ if(dirty||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0?40:32))){
  render(clock,mode==='menu',mode!=='menu'&&mode!=='walk',x,z,moving);lastDraw=t;dirty=false
  }
 }
 function loop(t){let dt=Math.max(0,Math.min(.18,(t-prevT)/1000));prevT=t;if(!document.hidden)tick(dt,t);requestAnimationFrame(loop)}
-window.onkeydown=e=>{
+window.onkeydown=e=>{if(inspecting6||running6)return;
  if(lensOpen&&$('#pop')){if(e.code==='Escape')$('#pop').remove();return}
  if(lensOpen){if(e.code==='Escape')toggleLens();else if(e.code==='Space'&&e.target?.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)postcard()}else keys[e.code]=true;return}
  if(e.code==='Escape'){if($('#close'))$('#close').click();else menu();return}

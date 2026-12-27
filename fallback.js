@@ -52,13 +52,13 @@ function painter(){
  if(!g.boundingSphere)g.computeBoundingSphere()
  const pts=g.userData.points??=Array.from({length:arr.count},()=>[0,0,0,0,0])
  const uv=g.attributes.uv,tx=uv&&surfaceTiles[obj.material.userData.sample]
- const range=budget.tier===0?38:68
+ const range=budget.tier===0?28:54
  for(let k=0;k<(obj.isInstancedMesh?obj.count:1);k++){
  if(obj.isInstancedMesh){obj.getMatrixAt(k,world);obj.getColorAt(k,col)}else{world.copy(obj.matrixWorld);col.copy(obj.material.color)}
  if(!frustum.intersectsSphere(bound.copy(g.boundingSphere).applyMatrix4(world)))continue
  const delta=bound.center.distanceToSquared(cam.position)
- if(!budget.tier&&obj.isInstancedMesh&&delta>1600&&bound.radius<.71)continue
- if(obj.isInstancedMesh&&bound.radius*bound.radius*h*h<delta*(budget.tier===0?10:1.55))continue
+ if(!budget.tier&&obj.isInstancedMesh&&delta>1100&&bound.radius<.78)continue
+ if(obj.isInstancedMesh&&bound.radius*bound.radius*h*h<delta*(budget.tier===0?12:2.15))continue
  const activeTexture=tx&&(delta<range*range||bound.radius>6)?tx:null
  const M=world.elements
  const sx=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.max(Math.abs(M[0]),Math.abs(M[8]))*.4)):1

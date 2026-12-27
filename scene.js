@@ -252,19 +252,6 @@ function grid3(nx,nz,sample,lit=false,pattern=0){
  }
  return facets(P,C,I,lit,pattern)
 }
-function ridgelines(){
- for(let j=0;j<3;j++){
- const stop=coast&&j<2
- const phase=R()*7
- grid3(90,6,(k,n)=>{
-  const a=k*2*pi/90,r=64+j*32+n*5,amp=(valley?1.4:coast?.44:.88)
-  let h=5+j*5+10*Math.sin(a*3+phase)**2+4*Math.sin(a*12+phase)+3*R()
-  if(stop)h*=clamp3((Math.abs(Math.sin(a))-.2)*1.6,.03,1)
-  const y=(1-Math.abs(n-4)*.25)*amp*h-1.3
-  return [Math.sin(a)*r,y,26-Math.cos(a)*r,night?[0x15223a,0x253552,0x3f4c67][j]:dusk?[0x615b61,0x967572,0xd3a887][j]:[0x466c5e,0x658687,0x94afb4][j],.8+.18*R()]
- },true)
- }
-}
 function riverSurface(){
  const tone=night?0x143049:dusk?0x627781:0x297982
  const glow=night?0xffbd73:dusk?0xffbc72:0xd1eef0
@@ -676,10 +663,10 @@ function scene(idx){
   gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=true
   sunLight.castShadow=true;Object.assign(sunLight.shadow.camera,{left:-40,right:40,top:42,bottom:-42,near:.1,far:120})
   sunLight.shadow.camera.updateProjectionMatrix()
-  const size=innerWidth<700?1024:2048
+  const size=mobileView()?768:1536
   sunLight.shadow.mapSize.set(size,size);sunLight.shadow.normalBias=.036;sunLight.shadow.bias=-.00017
  }
- ridgelines()
+ terrain6(idx,dusk)
  if(waterway)riverSurface()
  else grid3(58,63,(k,j)=>{
   const x=(k-29)*1.86,z=j*1.92-43
