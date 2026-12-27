@@ -34,7 +34,12 @@ function heightAt(z){
  return .29+climb*(1-Math.cos(s*pi))*.5+Math.min(1,Math.abs(climb))*.23*Math.sin(s*3*pi)**2
 }
 const location3=(x,z)=>[curve(z)+x,heightAt(z),z]
+function reserved23(x,z,extra=0){
+ const b=sc.userData.lookout23
+ return b&&Math.abs(z-b.center)<2.45+extra&&(x-curve(z))*b.side>2.98&&(x-curve(z))*b.side<b.reach+.44+extra
+}
 function rolling(x,z){
+ if(reserved23(x,z,1.8))return heightAt(z)-.29
  const d=Math.max(0,Math.abs(x-curve(z))-3.1),p=clamp3(d*.15,0,1)
  const m=valley?1:.26
  return heightAt(z)-.14+p*(m*(.17*d+Math.sin(x*.42+z*.19)*1.1+Math.cos(z*.32-x*.17)*1.38+.21*Math.sin(z*1.15+x))+Math.sin(z*.41+x)*.12)
@@ -155,6 +160,7 @@ function hikingPath(){
  for(let k=0;k<=trailLength+16;k++){
   const z=k+10.5,h=heightAt(z),x=curve(z),dz=heightAt(z+1)-h,dx=curve(z+1)-x,yaw=Math.atan2(dx,1),span=Math.hypot(1,dx)
   for(let s of [-1,1]){
+   if(s===sc.userData.lookout23.side&&Math.abs(z+.5-sc.userData.lookout23.center)<2.01)continue
    const u=x+s*3.37,metal=0x343d40
    box(wood?0x583e2e:0x787977,u+dx/2,h+dz/2-.074,z+.5,.15,.25,span+.016,null,false,-dz,yaw)
    if(wood||valley&&s===-1){
@@ -281,6 +287,7 @@ function marketRow(){
    box(night?0xf6b15e:0x3c5360,x+1.21*side,4.88,z+k,.12,1.84,1.06,null,night)
    box(0x564539,x+1.1*side,4.88,z+k,.14,1.84,.073)
   }
+  if(n===8&&side===sc.userData.lookout23.side)continue
   box(0x4f392a,x,1,z,1.82,1.27,4.24)
   for(let k=-3;k<=3;k++)box(k%2&&!china?0xe1cfaa:c,x,3.19,z+k*.695,3.39,.139,.69,null,false,0,0,side*.181)
   for(let k of [-1,1]){
@@ -343,6 +350,7 @@ function besidePath(){
   for(let s of [-1,1]){
    for(let j=0;j<(forest?112:18);j++){
     const z=10+R()*57,x=curve(z)+s*(4.75+R()*(forest?8:13)),y=rolling(x,z)-.12
+    if(reserved23(x,z,1.15))continue
     if(forest){
      let h=6+R()*8
      cyl(pick([0x365a33,0x536e31,0x405e36]),x,y+h/2,z,.09,h,.65,6)
@@ -352,6 +360,7 @@ function besidePath(){
    }
    for(let j=0;j<(gl?280:72);j++){
     const z=10.5+R()*56,x=curve(z)+s*(3.72+R()*3.08),y=rolling(x,z)
+    if(reserved23(x,z,.77))continue
     const size=.17+R()*.45
     if(valley&&j%9===1)sculptRock(x,y-.07,z,size,size*1.3,size*1.34,0x918572)
     else ball(pick([0x455734,0x516335,0x5f793f,0x3d593a]),x,y+.09,z,size,.48*size,size)
@@ -612,6 +621,7 @@ function scene(idx){
   const size=budget.tier===0?512:mobileView()?768:1536
   sunLight.shadow.mapSize.set(size,size);sunLight.shadow.normalBias=.036;sunLight.shadow.bias=-.00017
  }
+ lookout23(site.model==="market"?38.6:40.5,idx%2?-1:1,3.32,site.model==="market"?5.75:6.76)
  terrain6(idx,dusk)
  if(waterway)riverSurface()
  else grid3(58,63,(k,j)=>{
@@ -620,7 +630,7 @@ function scene(idx){
   return [x,rolling(x,z),z,col,.79+.22*R()]
  },false,1)
  if(site.theme==='city'&&site.model!=='skyline')highRises(-29,.9)
- hikingPath();besidePath();destination(site);vergeDetail();assembleBatches()
+ hikingPath();besidePath();destination(site);vergeDetail();buildLookout23();assembleBatches()
  coins=[-1.77,1.77,0].map((left,n)=>{
   const o=group(),z=[46,33,20][n],x=idx%2?-left:left
   o.userData.lane=x
@@ -669,6 +679,7 @@ function vergeDetail(){
  let r=49217;const noise=()=>((r=r*16807%2147483647)/2147483647)
  for(let side of [-1,1])for(let k=0;k<(gl?278:108);k++){
   const z=11+noise()*50,x=curve(z)+side*(3.57+noise()*1.99),h=rolling(x,z),size=.18+noise()*.38
+  if(reserved23(x,z,.47))continue
   for(let j=0;j<6;j++){
    const X=x+.35*noise(),Z=z+.27*noise(),u=.024+noise()*.038,height=size*(.53+.53*noise()),a=X+noise()*.31-.14,b=Z+noise()*.22
    const V=P.length/3

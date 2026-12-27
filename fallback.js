@@ -129,6 +129,7 @@ function painter(){
  }
  }} })
  foliagePixels(pv,w,h);if(budget.tier>0)finishPixels(w,h)
+ flakes23(w,h,pv)
  ctx.putImageData(frame,0,0)
 }
 

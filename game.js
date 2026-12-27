@@ -65,13 +65,14 @@ function postcard(){
  render(clock,false,false,x,z,false)
  const c=document.createElement('canvas'),q=c.getContext('2d'),w=c.width=cv.width,h=c.height=cv.height
  const b=q.createLinearGradient(0,0,0,h)
+ q.filter=skyLayer?.style.filter||"none"
  grad.forEach((k,i)=>b.addColorStop(i*.33,k));q.fillStyle=b;q.fillRect(0,0,w,h)
  if(skyLayer?._sky){
   const img=skyLayer._sky,H=h*1.18,W=H*img.width/img.height,angle=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
   const u=(w-W)*(.5+angle.y*.22),v=(h-H)*(.5-angle.x*1.6)
   for(let x=u%W-W;x<w;x+=W)for(let y=v%H-H;y<h;y+=H)q.drawImage(img,x,y,W,H)
  }
- q.drawImage(cv,0,0)
+ q.filter=cv.style.filter||"none";q.drawImage(cv,0,0)
  const a=document.createElement('a');a.download=D.name+'-'+site.name+'-'+Date.now()+'.jpg';a.href=c.toDataURL('image/jpeg',.94)
  const src=a.href
  sheet(L6("풍경 사진","Scenic photo","風景写真","风景照"),'<img class="preview4" src="'+src+'" alt="'+site.name+L6(" 풍경\"><p>휴대폰에서는 사진을 길게 눌러 저장할 수 있어요.</p><a class=\"download4\" href=\""," view\"><p>On mobile, press and hold the photo to save it.</p><a class=\"download4\" href=\"","の風景\"><p>スマホでは写真を長押しして保存できます。</p><a class=\"download4\" href=\"","风景\"><p>手机上长按照片即可保存。</p><a class=\"download4\" href=\"")+src+'" download="'+a.download+L6("\">JPEG 내려받기</a>","\">Download JPEG</a>","\">JPEGを保存</a>","\">下载 JPEG</a>")+button('again4',L6("다시 촬영","Retake","撮り直す","重拍"),'answer'),()=>$('#pop')?.remove())
@@ -119,6 +120,8 @@ function viewpoint(){
 function bearing22(){
  const cue=$('#cue')
  if(travel<1.7||!cue)return
+ const note=deckCue23(x,z,viewYaw)
+ if(note){cue.textContent=note;cue.style.display='block';return}
  const next=coins.find((o,k)=>!taken[k]&&o.position.z<=z+.55)
  if(!next){cue.style.display='none';return}
  const a=next.position.x-curve(z)-x,b=z-next.position.z
@@ -173,6 +176,7 @@ function stepWalk(dt){
  if(go&&Math.abs(fb)>.25)pause()
  if(keys.KeyQ||keys.KeyE){viewYaw+=dt*(keys.KeyQ?1.6:-1.6);dirty=true}
  let vx=lr,vz=go?-1:fb
+ if(go&&Math.abs(x)>2.94){vz=0;vx=-Math.sign(x)}
  if(!go){
   const c=Math.cos(viewYaw),s=Math.sin(viewYaw)
   vx=lr*c+fb*s;vz=fb*c-lr*s
@@ -180,7 +184,7 @@ function stepWalk(dt){
  const speed=keys.ShiftLeft?3.6:go?2.21:1.78
  const grade9=clamp3((heightAt(z-.5)-heightAt(z+.5))*-vz,-.25,.25)
  const f=dt*speed/(1+Math.max(grade9,0)*.88+Math.max(-grade9,0)*.21)/Math.max(1,Math.hypot(vx,vz)),prevZ=z,prevX=curve(z)+x
- x=clamp3(x+vx*f,-2.94,2.94);z=clamp3(z+vz*f,13,59)
+ ;[x,z]=deckMove23(x,z,vx*f,vz*f,13,59)
  let dx=curve(z)+x-prevX,dz=z-prevZ,d=Math.hypot(dx,dz)
  moving=d>.00001
  if(moving){
@@ -216,7 +220,7 @@ function snap(){
  const bg=q.createLinearGradient(0,0,0,480)
  grad.forEach((k,n)=>bg.addColorStop(n/2,k));q.fillStyle=bg;q.fillRect(0,0,720,540)
  if(skyLayer?._sky)q.drawImage(skyLayer._sky,0,0,720,480)
- q.drawImage(cv,(cv.width-w)/2,(cv.height-h)/2,w,h,0,0,720,480);q.fillStyle='#fff9ee';q.fillRect(0,480,720,60)
+ q.filter=cv.style.filter||"none";q.drawImage(cv,(cv.width-w)/2,(cv.height-h)/2,w,h,0,0,720,480);q.filter="none";q.fillStyle='#fff9ee';q.fillRect(0,480,720,60)
  q.fillStyle='#143b49';q.font='bold 24px sans-serif';q.fillText(p.name,20,518,420);q.textAlign='right';q.font='bold 16px sans-serif';q.fillText('PLOMUS 3D  /  '+D.en,700,518)
  const pic=c.toDataURL('image/jpeg',.85)
  sheet(L6("여행 퀴즈","Travel quiz","旅のクイズ","旅行问答"),'<p>'+p.fact+'</p><h3>'+p.question+'</h3>'+p.answers.map((s,n)=>button('q'+n,s,'answer')).join('')+'<p id="feedback" role="status"></p>',()=>menu())
@@ -239,7 +243,7 @@ function tick(dt,t){if(lost8||inspecting6||running6)return;
  }
   if(mode==='camera'){phase+=dt*2;$('#needle').style.left=(50+Math.sin(phase)*49)+'%'}
  if(mode==='menu')return
- if(dirty||(gl&&mode==="walk"&&!lensOpen&&t-lastDraw>55&&!document.getElementById("pop"))||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0?40:32))){
+ if(dirty||(!gl&&!steady22&&climate8[1]>=2&&mode==='walk'&&t-lastDraw>85&&!document.getElementById('pop'))||(gl&&mode==="walk" &&!lensOpen&&t-lastDraw>55&&!document.getElementById("pop"))||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0?40:32))){
  render(clock,mode==='menu',mode!=='menu'&&mode!=='walk',x,z,moving);lastDraw=t;dirty=false
  }
 }

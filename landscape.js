@@ -196,7 +196,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={build:'KW2.2.1-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+   report8={build:'KW2.3-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
     navigationMs:performance.getEntriesByType?.('navigation')[0]?.domContentLoadedEventEnd||null}
    lastKey7=key;last6=format7(r,course,size)
@@ -388,7 +388,7 @@ function renderer8(canvas){
 }
 // Atmosphere is a local artistic choice. No location or weather requests.
 let climate8=[0,0,0],report8
-try{const a=JSON.parse(localStorage.getItem('plomus.sky.8'));if(Array.isArray(a)&&a.length===3&&a.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=[4,3,3][i]))climate8=a}catch{}
+try{const a=JSON.parse(localStorage.getItem('plomus.sky.8'));if(Array.isArray(a)&&a.length===3&&a.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=[4,3,4][i]))climate8=a}catch{}
 // Sightseeing rides are separate from progress. All positions are in the
 // compressed stage coordinates. No photos, achievements or seals are granted.
 function excursion8(course,kind){
@@ -475,7 +475,7 @@ function setup8(el,playing,course){
  const fields=[
   [L6('계절','Season','季節','季节'),L6('기본|봄|여름|가을|겨울','Default|Spring|Summer|Fall|Winter','標準|春|夏|秋|冬','默认|春|夏|秋|冬')],
   [L6('하늘','Sky','天気','天气'),L6('맑음|안개|비|눈','Clear|Mist|Rain|Snow','晴れ|霧|雨|雪','晴|雾|雨|雪')],
-  [L6('빛','Light','光','光线'),L6('기본|아침|노을|밤','Default|Dawn|Dusk|Night','標準|朝|夕暮れ|夜','默认|清晨|黄昏|夜晚')]
+  [L6('빛','Light','光','光线'),L6('기본|아침|노을|밤|하루 여행','Default|Dawn|Dusk|Night|Day cycle','標準|朝|夕暮れ|夜|一日の旅','默认|清晨|黄昏|夜晚|一日游')]
  ]
  el.querySelector('.data6').insertAdjacentHTML('beforebegin','<div class="air8">'+fields.map(([name,opts],i)=>'<label>'+name+'<select id="sky8'+i+'">'+opts.split('|').map((s,j)=>'<option '+(j===climate8[i]?'selected':'')+'>'+s+'</option>').join('')+'</select></label>').join('')+'</div>')
  fields.forEach((_,i)=>{const e=q('sky8'+i);e.onchange=()=>{
@@ -483,6 +483,7 @@ function setup8(el,playing,course){
   try{localStorage.setItem('plomus.sky.8',JSON.stringify(climate8))}catch{}
   if(!playing){q('stats6').textContent='';q('export8').hidden=true}
  }})
+ el.querySelector('.air8').insertAdjacentHTML('afterend','<p>'+L6('빛에서 ‘하루 여행’을 선택하면 걸음에 따라 아침에서 밤으로 바뀝니다. 길에 표시된 화살표를 따라 옆으로 걸으면 전망 데크에 도착합니다.','Choose Day cycle under Light to walk from dawn to night. Follow the arrow sideways to the lookout.','光の「一日の旅」で歩くにつれて朝から夜へ。矢印に沿って横に進むと展望台です。','选择光线中的“一日游”，沿途从清晨走到夜晚。按箭头横向走向观景台。')+'</p>')
  if(playing)return
  const hydro=!capital6&&(['island','beach','river'].includes(D.places[course].theme)||['lake','ship','reeds','pavilion'].includes(D.places[course].model))
  const rides=[L6('자전거','Bike','自転車','自行车'),L6('케이블카','Cable car','ロープウェイ','缆车')]
@@ -498,8 +499,104 @@ function setup8(el,playing,course){
   a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(report8,null,2));a.click()
  }
 }
+// Local trail coordinates. Keep the side path separated from completion triggers.
+function lookout23(center,side,edge,reach){
+ sc.userData.lookout23={center,side,edge,reach}
+}
+function deckMove23(x,z,dx,dz,near,far){
+ const b=sc.userData.lookout23
+ if(!b)return [x,z]
+ const {center,side,edge,reach}=b,road=edge-.38
+ // Slide along the parapet instead of snapping back to the main path.
+ let u=x*side, v=Math.max(near,Math.min(far,z+dz))
+ if(u>road)v=Math.max(center-1.57,Math.min(center+1.57,v))
+ u=Math.max(-road,Math.min(v>=center-1.57&&v<=center+1.57?reach-.43:road,u+side*dx))
+ return [side*u,v]
+}
+function deckCue23(x,z,yaw){
+ const b=sc.userData.lookout23
+ if(!b)return ''
+ const {center,side,edge}=b,delta=z-center
+ if(x*side>edge+.25)return L6('전망 데크 · 풍경 촬영','Lookout · Take a photo','展望台 · 風景撮影','观景台 · 拍照')
+ if(Math.abs(delta)>1.58)return ''
+ const left=Math.cos(yaw)*side<0
+ return (left?'← ':'')+L6('전망 데크','Lookout','展望台','观景台')+(left?'':' →')
+}
+function buildLookout23(){
+ const {center,side,edge,reach}=sc.userData.lookout23
+ const X=(x,z)=>side*x+(capital6?0:curve(z)),Y=z=>capital6?.017:heightAt(z)
+ const plank=(color,u,y,z,w,h,d,angle=0,glow=false)=>{
+  if(capital6)box(color,X(u,z),Y(z)+y,z,w,h,d,angle,0,0,null,glow)
+  else box(color,X(u,z),Y(z)+y,z,w,h,d,null,glow,0,angle)
+ }
+ // Cross-grain planks, bronze screw strips, capped posts and an open entrance.
+ const width=reach-edge,mid=edge+width/2
+ for(let k=0;k<20;k++){
+  const z=center-1.9+k*.2
+  plank([0x906047,0x926749,0x886047,0xa27852][(k*7)%4],mid-.04,-.055,z,width+.13,.118,.196)
+ }
+ const dark=0x284047,wood=0x74402a,brass=0xe2ac4b
+ for(const sign of [-1,1]){
+  const z=center+sign*1.96
+  for(let i=0;i<4;i++){
+   const u=edge+i*width/3
+   plank(dark,u,.51,z,.094,1.04,.094)
+   plank(brass,u,1.04,z,.119,.04,.119)
+  }
+  for(const h of [.23,.52,.81,1.01])plank(h>1?wood:dark,mid,h,z,width,.05,h>1?.145:.032)
+ }
+ for(let j=0;j<4;j++){
+  const z=center-1.96+.98*j,m=z+.49,dx=X(reach,z+.98)-X(reach,z)
+  plank(dark,reach,.51,z,.095,1.04,.095)
+  for(const h of [.23,.52,.81,1.01])plank(h>1?wood:dark,reach,h,m,h>1?.14:.032,.054,Math.hypot(dx,.98)+.025,Math.atan2(dx,.98))
+ }
+ // Approach lights and a small brass direction marker in the paving.
+ for(const sign of [-1,1]){
+  plank(dark,edge+.04,.63,center+sign*1.96,.147,1.25,.147)
+  plank(0xffde93,edge+.04,1.32,center+sign*1.96,.155,.19,.155,0,true)
+  plank(dark,edge+.04,1.44,center+sign*1.96,.21,.05,.21)
+  plank(brass,edge-.73,.034,center+sign*.16,.53,.027,.074,sign*side*.71,true)
+ }
+}
+// Interpolate sun, sky and mist by position, so a player can pause on a view.
+function journey23(camera){
+ const t=capital6?(end+span-camera.position.z)/span:(56-camera.position.z)/43
+ return Math.round(120*Math.max(0,Math.min(1,t)))
+}
+function day23(k){
+ const t=k/120,j=t<.64?0:1,u=j?(t-.64)/.36:t/.64,f=u*u*(3-2*u)
+ const mix=(x,y,z)=>j?y+(z-y)*f:x+(y-x)*f
+ const blend=(x,y,z)=>new T.Color(j?y:x).lerp(new T.Color(j?z:y),f)
+ return {sun:blend(0xfff0cd,0xff9b57,0x90baff),fog:blend(0xe9eee0,0xffb37f,0x213750),
+  sky:blend(0xf7fcff,0xffd8b6,0x809fda),power:mix(2.47,2.08,.82),base:mix(1.83,1.48,.79),
+  filter:'brightness('+mix(1.12,.97,.49).toFixed(3)+') sepia('+mix(.04,.47,.02).toFixed(3)+') saturate('+mix(.97,1.34,.85).toFixed(3)+')'}
+}
+// CPU weather uses the camera projection and depth, including in saved photos.
+function flakes23(w,h,pv){
+ const weather=climate8[1]
+ if(weather!==2&&weather!==3)return
+ const rain=weather===2,still=capital6?steadyPOV:steady22
+ const t=still?0:performance.now()*.001,n=[95,185,270][budget.tier]
+ const p=new T.Vector4(),stride=rain?Math.max(2,Math.round(h*.009)):1
+ for(let j=0;j<n;j++){
+  const x=((j*17.453)%16)-8+Math.sin(j+t*.71)*.68
+  const y=6-((j*5.263+t*(rain?8:1.32))%12),z=((j*7.223)%16)-8
+  p.set(x+cam.position.x,y+cam.position.y,z+cam.position.z,1).applyMatrix4(pv)
+  if(p.w<.68)continue
+  const u=Math.floor((.5+.5*p.x/p.w)*w),v=Math.floor((.5-.5*p.y/p.w)*h)
+  if(u<1||u>=w-1||v<0||v+stride>=h)continue
+  for(let k=0;k<stride;k++){
+   const i=(v+k)*w+u
+   if(depth[i]>1/p.w)continue
+   const a=pixels[i]
+   pixels[i]=!a?(rain?0x92f6ddbd:0xeafefdfc):rain?0xff000000|((a&0xfefefe)>>>1)+0x786951:0xfffbf6ef
+   if(!rain&&p.w<4&&depth[i+1]<1/p.w)pixels[i+1]=pixels[i]
+  }
+ }
+}
 function air8(world,camera){
- const [season,skyMode,light]=climate8,key=climate8.join()
+ const [season,skyMode,light]=climate8,progress=light===4?journey23(camera):0
+ const baseKey=climate8.join(),key=baseKey+'/'+progress
  let a=world.userData.air8
  if(!a){
   const sun=world.children.find(o=>o.isDirectionalLight),hemi=world.children.find(o=>o.isHemisphereLight)
@@ -509,24 +606,40 @@ function air8(world,camera){
  const {sun,hemi}=a
  if(a.key!==key){
   a.key=key
+  const cycle=light===4?day23(progress):null
+  a.cycle=cycle
   const fog=world.fog
   fog.density=[a.fog.density,.032,.018,.021][skyMode]
   fog.color.copy(a.fog.color)
   sun.color.copy(a.sun0);hemi.color.copy(a.h0)
-  if(light){sun.color.set([0,0xffefd0,0xffa061,0x95baff][light]);fog.color.set([0,0xd4ebec,0xfdb08c,0x273855][light]);hemi.color.set([0,0xf7fcff,0xffd6ae,0x829ee7][light])}
+  if(cycle){sun.color.copy(cycle.sun);fog.color.copy(cycle.fog);hemi.color.copy(cycle.sky)}
+  else if(light){sun.color.set([0,0xffefd0,0xffa061,0x95baff][light]);fog.color.set([0,0xd4ebec,0xfdb08c,0x273855][light]);hemi.color.set([0,0xf7fcff,0xffd6ae,0x829ee7][light])}
   if(season)hemi.color.lerp(new T.Color([0,0xffcfe0,0xc2ffd9,0xffae68,0xb9dfff][season]),.36)
   if(skyMode)fog.color.lerp(new T.Color(light===3?0x283042:0xaac1c9),.44)
-  sun.intensity=[a.power,2.45,1.96,.91][light]*[1,.65,.42,.66][skyMode]
-  hemi.intensity=[a.base,1.85,1.58,.76][light]
-  if(gl)gl.shadowMap.needsUpdate=true
+  sun.intensity=(cycle?.power??[a.power,2.45,1.96,.91][light])*[1,.65,.42,.66][skyMode]
+  hemi.intensity=cycle?.base??[a.base,1.85,1.58,.76][light]
+  // Limit expensive shadow-map redraws while colours change continuously.
+  const phase=cycle?Math.floor(progress/20):-1
+  if(a.shadowPhase!==phase){
+   a.sunOrigin??=sun.position.clone()
+   sun.position.copy(a.sunOrigin)
+   if(cycle){
+    const theta=(phase/6-.5)*1.8
+    sun.position.set(Math.sin(theta)*34,21+23*Math.cos(theta*1.4),a.sunOrigin.z)
+   }
+   a.shadowPhase=phase
+   if(gl)gl.shadowMap.needsUpdate=true
+  }
+  if(gl&&a.baseKey!==baseKey)gl.shadowMap.needsUpdate=true
+  a.baseKey=baseKey
  }
  const skyObj=capital6?sky:skyLayer
  if(skyObj){
-  const filter=['','brightness(1.2) saturate(.86)','sepia(.6) saturate(1.5)','brightness(.34) hue-rotate(18deg)'][light]+(skyMode?' grayscale(.55)':'')
+  const filter=['','brightness(1.2) saturate(.86)','sepia(.6) saturate(1.5)','brightness(.34) hue-rotate(18deg)',a.cycle?.filter][light]+(skyMode?' grayscale(.55)':'')
   if(skyObj.style.filter!==filter)skyObj.style.filter=filter
  }
  if(!gl){
-  const filter=['','brightness(1.15)','sepia(.35) saturate(1.42)','brightness(.56) hue-rotate(16deg)'][light]+['',' contrast(.73)',' saturate(.73)',' brightness(1.17)'][skyMode]+['',' saturate(1.12)',' saturate(1.3)',' sepia(.32)',' saturate(.55)'][season]
+  const filter=['','brightness(1.15)','sepia(.35) saturate(1.42)','brightness(.56) hue-rotate(16deg)',a.cycle?.filter][light]+['',' contrast(.73)',' saturate(.73)',' brightness(1.17)'][skyMode]+['',' saturate(1.12)',' saturate(1.3)',' sepia(.32)',' saturate(.55)'][season]
   if(cv.style.filter!==filter)cv.style.filter=filter
   return
  }
@@ -537,7 +650,7 @@ function air8(world,camera){
   a.dust=new T.Points(g,new T.PointsMaterial({depthWrite:false,transparent:true,opacity:.78}))
   a.dust.frustumCulled=false;world.add(a.dust)
  }
- const m=a.dust,g=m.geometry,p=g.attributes.position,t=typeof performance==='undefined'?0:performance.now()*.001
+ const m=a.dust,g=m.geometry,p=g.attributes.position,t=(capital6?steadyPOV:steady22)||typeof performance==='undefined'?0:performance.now()*.001
  m.visible=true;m.material.color.set([0,0xffcee1,0xadd6ef,0xffffff,0xff963a][fx]);m.material.size=[0,.055,.027,.047,.074][fx]
  const n=[96,216,360][budget.tier],speed=[0,.66,8,1.35,1][fx]
  m.position.copy(camera.position)
