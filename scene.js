@@ -186,13 +186,16 @@ function sculptRock(x,y,z,w,h,d,c,sharp=false){
 }
 function fir(x,y,z,h,autumn=false){
  if(gl&&h>3)forks8(x,y,z,h)
- const type=night?3:autumn?1:Math.abs(Math.round(x+z))%2?0:4
+ const spread=.94+.123*Math.sin(.87*x+.73*z)
+ const conifer=!night&&!autumn&&(valley?Math.sin(x*2.57+z)<.54:Math.sin(x+.36*z)<-.46)
+ const type=night?3:autumn?1:conifer?4:0
  cyl(0x574537,x,y+h*.29,z,h*.026,h*.58,.42,7)
  for(let k=0;k<4;k++){
   const a=k*2.4+x,b=(.435+.121*k)*h
-  const dx=h*.173*Math.sin(a),dz=h*.173*Math.cos(a)
+  const reach=conifer?.15-k*.035:.173*spread
+  const dx=h*reach*Math.sin(a),dz=h*reach*Math.cos(a)
   box(0x423725,x+dx*.45,y+b-.1*h,z+dz*.45,.028*h,.29*h,.027*h,null,false,0,a,-.71)
-  canopy(x+dx,y+b,z+dz,h*(.55-.026*k),h*.46,type,k%3)
+  canopy(x+dx,y+b,z+dz,h*(conifer?.62-.107*k:.55-.026*k)*spread,h*(conifer?.52:.46),type,k%3)
  }
 }
 function skiff(x,z,s){
@@ -334,6 +337,22 @@ function marketRow(){
  }
  village(0,0,-6,1.35,true)
 }
+// KW-X4. Five tapered blades sharing one mesh per batch. Local rotation
+// and blade length vary without advancing the route's seeded generator.
+function rosetteX4(){
+ const g=new T.BufferGeometry(),p=[],idx=[]
+ for(let k=0;k<5;k++){
+  const a=k*2.4,dx=Math.cos(a),dz=Math.sin(a),height=.69+.19*Math.cos(5*a)
+  const base=p.length/3
+  for(const [r,w,y] of [[.04,.104,-.14],[.04,-.104,-.14],[.43,.18,height*.69],[.43,-.18,height*.69],[.84+.025*k,0,height*.49]]){
+   p.push(dx*r-dz*w,y,dz*r+dx*w)
+  }
+  idx.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4)
+ }
+ g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.computeVertexNormals();g.userData.rosetteX4=true
+ return g
+}
 function besidePath(){
  const place=site.model
  if(place==='market')return
@@ -364,6 +383,7 @@ function besidePath(){
    }
   }
  }else{
+  const plantsX4=rosetteX4()
   const fs=place==='flowers',garden=fs||place==='field',forest=place==='bamboo'
   for(let s of [-1,1]){
    for(let j=0;j<(forest?112:18);j++){
@@ -381,7 +401,7 @@ function besidePath(){
     if(reserved23(x,z,.77))continue
     const size=.17+R()*.45
     if(valley&&j%9===1)sculptRock(x,y-.07,z,size,size*1.3,size*1.34,0x918572)
-    else ball(pick([0x455734,0x516335,0x5f793f,0x3d593a]),x,y+.09,z,size,.48*size,size)
+    else mesh(plantsX4,pick([0x455734,0x516335,0x5f793f,0x3d593a]),x,y,z,size,size*(forest?1.55:valley?1.21:1.04),size,null,false,0,13.4*x+z)
     if(fs||town&&j%4===1)for(let f=0;f<3;f++)ball(pick([0xff9961,0xefd893,0xd86871,0xe4ccf8]),x+R()*.25,y+.2+size*.5,z+R()*.23,.095,.067,.095)
    }
   }
@@ -725,9 +745,10 @@ function assembleBatches(){
  pathLight25()
  for(const {geo,lit,sample=-1,arr} of batches.values()){
   const mat=lit?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.82,flatShading:false})
+  if(geo.userData.rosetteX4){mat.side=T.DoubleSide;mat.flatShading=true}
   stampMaterial(mat,sample);const m=new T.InstancedMesh(geo,mat,arr.length)
   arr.forEach(([tr,c],j)=>{m.setMatrixAt(j,tr);m.setColorAt(j,new T.Color(c))})
-  m.castShadow=m.receiveShadow=!lit;indexBatch8(m);sc.add(m)
+  m.receiveShadow=!lit;m.castShadow=!lit&&!geo.userData.rosetteX4;indexBatch8(m);sc.add(m)
  }
  batches.clear()
 }

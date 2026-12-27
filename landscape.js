@@ -398,7 +398,11 @@ function reliefViewX1(g){
   const gx=(east-west)/(2*step),gz=(south-north)/(2*step)
   const sun=(.67+.62*gx-.406*gz)/Math.sqrt(1+gx*gx+gz*gz)
   const shade=cover[i]===80?1:ao[i]*(.52+.82*Math.max(0,sun))
-  shades[i]=shade
+  // KW-X4. Use the local curvature of the existing 30 m surface to
+  // separate exposed ridgelines from sheltered hollows. No height edits.
+  const bendX4=(4*h[i]-east-west-north-south)/step
+  const reliefX4=cap(-.145,.105,.164*bendX4)
+  shades[i]=cover[i]===80||cover[i]===50?shade:shade*(1+reliefX4)
  }
  style(0,0,0)
  function move(x,z){
@@ -1540,18 +1544,30 @@ function refresh24(world){
  m.sun.value.subVectors(a.sun.position,a.sun.target.position).normalize()
  m.tint.value.copy(a.sun.color).multiplyScalar(.53*a.sun.intensity)
 }
-function wind24(mat,world){
+// KW-X4. Compose the visible plane in camera space. The CPU only needs to
+// refresh centers and sizes when the visible set changes, even in free look.
+function wind24(mat,world,halo){
  const m=atmosphere24(world)
- mat.customProgramCacheKey=()=> 'kw-leaf-24'
+ mat.customProgramCacheKey=()=>halo?'kw-x4-halo':'kw-x4-leaf'
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{kwTime:m.time,kwWind:m.wind})
-  s.vertexShader='uniform float kwTime,kwWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
+  if(!halo){
+   Object.assign(s.uniforms,{kwTime:m.time,kwWind:m.wind})
+   s.vertexShader='uniform float kwTime,kwWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+     float phase24=dot(instanceMatrix[3].xz,vec2(.32,.17))+kwTime*1.46;
+     float gust24=sin(phase24)+.32*sin(phase24*2.41+position.y);
+     transformed.x+=kwWind*gust24*uv.y*uv.y;
+     transformed.y+=kwWind*.23*gust24*position.x;
+    #endif`)
+  }
+  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
    #ifdef USE_INSTANCING
-    float phase24=dot(instanceMatrix[3].xz,vec2(.32,.17))+kwTime*1.46;
-    float gust24=sin(phase24)+.32*sin(phase24*2.41+position.y);
-    transformed.x+=kwWind*gust24*uv.y*uv.y;
-    transformed.y+=kwWind*.23*gust24*position.x;
+    vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
+    mvPosition.xy+=transformed.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+    gl_Position=projectionMatrix*mvPosition;
+   #else
+    #include <project_vertex>
    #endif`)
  }
 }
@@ -2044,8 +2060,9 @@ function groupCrowns(world){
  for(const [m,items] of classes){
   if(items.length<3)continue
   const mat=new T.MeshBasicMaterial({map:m.map,transparent:m.transparent,alphaTest:m.alphaTest,depthWrite:m.depthWrite,blending:m.blending,side:T.DoubleSide})
-  if(!items[0].userData.lightHalo)wind24(mat,world)
+  wind24(mat,world,items[0].userData.lightHalo)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,items.length)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   for(const item of items)world.remove(item)
   world.add(mesh);batches.push({mesh,items});m.dispose()
  }
@@ -2077,20 +2094,33 @@ function prepareSurfaces(world,camera){
   last.tier=budget.tier;last.pose.copy(camera.matrixWorld);last.projection.copy(camera.projectionMatrix)
   forestFrustum.setFromProjectionMatrix(forestView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(let {items,mesh} of world.userData.crownGroups){
-   const memo=mesh.userData.billboard24??={rotation:new T.Quaternion(),slots:new Int32Array(items.length).fill(-1)}
-   const turn=!memo.rotation.equals(camera.quaternion)
-   memo.rotation.copy(camera.quaternion)
-   let first=items.length,final=-1,n=0
-   for(let s of items){
-    forestSphere.center.copy(s.position);forestSphere.radius=Math.max(s.scale.x,s.scale.y)*.74
-    if(!forestFrustum.intersectsSphere(forestSphere))continue
-    if(!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&s.id%2)continue
-    if(turn||memo.slots[n]!==s.id){
-     first=Math.min(first,n);final=n;memo.slots[n]=s.id
-     mesh.setMatrixAt(n,forestMatrix.compose(s.position,camera.quaternion,s.scale))
-    }
-    n++
+   // Recycle the final live slot when a crown exits. Inserting a tree
+   // near the start of the row must not shift every later matrix.
+   const memo=mesh.userData.billboard24??={
+    slot:new Int32Array(items.length).fill(-1),index:new Int32Array(items.length),
+    enter:new Int32Array(items.length),n:0
    }
+   const {slot,index,enter}=memo
+   let first=items.length,final=-1,n=memo.n,added=0
+   const put=(at,j)=>{
+    slot[j]=at;index[at]=j
+    const s=items[j]
+    mesh.setMatrixAt(at,forestMatrix.makeScale(s.scale.x,s.scale.y,1).setPosition(s.position))
+    first=Math.min(first,at);final=Math.max(final,at)
+   }
+   for(let j=0;j<items.length;j++){
+    const s=items[j],at=slot[j]
+    forestSphere.center.copy(s.position);forestSphere.radius=Math.max(s.scale.x,s.scale.y)*.74
+    const far=!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&(s.id%2)
+    if(!far&&forestFrustum.intersectsSphere(forestSphere)){
+     if(at<0)enter[added++]=j
+    }else if(at>=0){
+     slot[j]=-1
+     if(at!==--n)put(at,index[n])
+    }
+   }
+   for(let j=0;j<added;j++)put(n++,enter[j])
+   memo.n=n
    mesh.count=n;mesh.frustumCulled=false
    if(final>=first){
     const a=mesh.instanceMatrix
