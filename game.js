@@ -32,15 +32,57 @@ try{
 }catch{saved=false}
 const times=()=>[L6("아침","Dawn","朝","晨"),L6("노을","Dusk","夕暮れ","黄昏"),L6("밤","Night","夜","夜")],count=()=>Object.keys(pics).length,score=k=>'★'.repeat(k)+'☆'.repeat(3-k),bind=(id,f)=>document.getElementById(id).onclick=f
 function button(id,label,cl=''){return '<button id="'+id+'" class="'+cl+'">'+label+'</button>'}
-// KW-W5. Merge valid photos from another tab before saving.
-function refreshAlbumW5(active=-1){
- const other=JSON.parse(localStorage.getItem(key)||'{}')
- for(let n=0;n<3;n++){
-  const p=other?.[n],prior=pics[n]
-  if(!p||![1,2,3].includes(p.stars)||!(typeof p.pic==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.pic)))continue
-  if(!prior||p.stars>prior.stars||(n!==active&&p.stars===prior.stars))pics[n]={stars:p.stars,pic:p.pic}
+// KW-W6. Cross-tab album commits, preserving the existing key and score format.
+// DOM status nodes belong to one shot. Never update the next result from an old request.
+let pendingAlbumW6=0
+function saveAlbumW6(active=-1,repair=false){
+ const local=pics
+ const commit=()=>{
+  try{
+   const raw=localStorage.getItem(key)
+   if(repair&&!raw)return false
+   const row=JSON.parse(raw||'{}')
+   let changed=false
+   for(let n=0;n<3;n++){
+    const p=row?.[n],prior=local[n]
+    const ok=p&&[1,2,3].includes(p.stars)&&(typeof p.pic==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.pic))
+    if(ok&&(!prior||p.stars>prior.stars||(n!==active&&p.stars===prior.stars))){
+     local[n]={stars:p.stars,pic:p.pic}
+    }else if(prior&&(!ok||p.stars!==prior.stars||prior.pic!==p.pic))changed=true
+   }
+   if(changed)localStorage.setItem(key,JSON.stringify(local))
+   if(local===pics)saved=true
+   return true
+  }catch{
+   if(local===pics)saved=false
+   return false
+  }
  }
+ try{
+  const locks=typeof navigator!=='undefined'&&navigator.locks
+  if(locks&&typeof locks.request==='function'){
+   const queued=locks.request('plomus-album:'+key,commit)
+   pendingAlbumW6++
+   return queued.catch(commit).finally(()=>{pendingAlbumW6--})
+  }
+ }catch{}
+ commit()
+ return null
 }
+function albumStatusW6(task){
+ if(!task)return
+ const node=$('#albumWriteW6')
+ task.then(ok=>{
+  if(node?.isConnected)node.textContent=ok?
+   L6('여권에 최고 기록 저장','Best score saved','最高記録を保存','已保存最高记录'):
+   L6('현재 창에만 보관 중','Saved for this tab only','このタブでのみ保存','仅限当前标签页')
+ })
+}
+// The storage-event path also repairs writes by older tabs without Web Locks.
+// Equal scores follow the stored photo, so repairs do not bounce between tabs.
+if(typeof window!=='undefined')window.addEventListener?.('storage',e=>{
+ if(e?.key===key&&e.newValue&&!pendingAlbumW6)saveAlbumW6(-1,true)
+})
 function sheet(title,html,back){
  go=false;hold=0;keys={}
  $('#pop')?.remove()
@@ -145,7 +187,7 @@ function release(){stickOwnerW5=null;joystick=[0,0];keys={};pan=null;hold=0;if($
 function play(){
  beginWalk21(i)
  lensOpen=false;lensZoom=1
- mode='walk';scene(i);seals8.seal(i);cv.style.visibility='visible';ui.className='walk';taken=[false,false,false];release()
+ mode='walk';resumeWalkW6();scene(i);seals8.seal(i);cv.style.visibility='visible';ui.className='walk';taken=[false,false,false];release()
  go=false;x=0;z=56;miss=false;dirty=true;stepCount=0
  ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times()[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',motionLabel22())+L6("<button id=\"lens\" aria-label=\"풍경 촬영\" title=\"풍경 촬영\">","<button id=\"lens\" aria-label=\"Photo mode\" title=\"Photo mode\">","<button id=\"lens\" aria-label=\"撮影モード\" title=\"撮影モード\">","<button id=\"lens\" aria-label=\"拍照模式\" title=\"拍照模式\">")+symbol4('lens')+L6("</button><button id=\"home\" aria-label=\"홈\" title=\"홈\">","</button><button id=\"home\" aria-label=\"Home\" title=\"Home\">","</button><button id=\"home\" aria-label=\"ホーム\" title=\"ホーム\">","</button><button id=\"home\" aria-label=\"首页\" title=\"首页\">")+symbol4('home')+'</button>'+L6("</div></header><button class=\"peek6\" id=\"peek6\">현장 자료</button><aside id=\"cue\" role=\"status\">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"방향 조작\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">Field notes</button><aside id=\"cue\" role=\"status\">Move with the stick · Drag to look</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"Move\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">現地資料</button><aside id=\"cue\" role=\"status\">左の円で移動 · ドラッグで視点変更</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"移動\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">实景资料</button><aside id=\"cue\" role=\"status\">左侧摇杆移动 · 拖动环视</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"移动\"><div id=\"stickDot\"></div></div><div class=\"actions\">")+button('orient',symbol4('orient')+L6("정면","Center","正面","正面"))+button('pause',L6("자동 걷기","Auto walk","自動歩行","自动行走"))+L6("</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"촬영 끝내기\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"Exit camera\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"撮影終了\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"退出拍照\">")+symbol4('closeLens')+'</button><span>'+site.name+'</span><div>'+button('glass','1×')+L6("<button id=\"shutter4\" aria-label=\"풍경 사진 저장\"></button><b>사진 저장</b></div></div>","<button id=\"shutter4\" aria-label=\"Save view\"></button><b>Save</b></div></div>","<button id=\"shutter4\" aria-label=\"風景を保存\"></button><b>保存</b></div></div>","<button id=\"shutter4\" aria-label=\"保存风景照\"></button><b>保存</b></div></div>")
  bind('peek6',()=>{if(go)pause();release();fieldPanel6(i,true)});bind('lens',toggleLens);bind('closeLens',toggleLens);bind('shutter4',postcard)
@@ -256,9 +298,10 @@ function snap(){
  p.answers.forEach((a,n)=>bind('q'+n,()=>{
  if(n!==p.correct){$('#feedback').textContent=L6("단서를 읽고 다시 골라 보세요.","Read the clue and try again.","ヒントを読んでもう一度。","请阅读提示，再选一次。");return}
  if(!pics[i]||stars>=pics[i].stars)pics[i]={stars,pic}
- try{refreshAlbumW5(i);localStorage.setItem(key,JSON.stringify(pics));saved=true}catch{saved=false}
+ const albumTaskW6=saveAlbumW6(i)
  mode='result'
- sheet(count()===3?L6("세 코스 완주!","All three walks complete!","全コース踏破！","三条路线全部完成！"):L6("여권 도장 획득","Passport stamped","スタンプ獲得","已获护照印章"),'<img class="photo" src="'+pic+'" alt="'+p.name+'"><h3>'+score(stars)+'　'+p.item+L6("</h3><p>보석 ","</h3><p>Gems ","</h3><p>宝石 ","</h3><p>宝石 ")+taken.filter(Boolean).length+'/3 · '+(saved?L6("여권에 최고 기록 저장","Best score saved","最高記録を保存","已保存最高记录"):L6("현재 창에만 보관 중","Saved for this tab only","このタブでのみ保存","仅限当前标签页"))+'</p>'+button('next',count()===3?L6("여행 여권 보기","View passport","旅券を見る","查看护照"):L6("다음 여행지","Next stop","次の名所へ","下一站"),'gold')+button('savePic',L6("방금 찍은 사진 저장","Save this photo","この写真を保存","保存刚拍的照片"),'answer'),()=>menu())
+ sheet(count()===3?L6("세 코스 완주!","All three walks complete!","全コース踏破！","三条路线全部完成！"):L6("여권 도장 획득","Passport stamped","スタンプ獲得","已获护照印章"),'<img class="photo" src="'+pic+'" alt="'+p.name+'"><h3>'+score(stars)+'　'+p.item+L6("</h3><p>보석 ","</h3><p>Gems ","</h3><p>宝石 ","</h3><p>宝石 ")+taken.filter(Boolean).length+'/3 · '+'<span role="status" id="albumWriteW6">'+(albumTaskW6?L6('저장 중…','Saving…','保存中…','正在保存…'):saved?L6("여권에 최고 기록 저장","Best score saved","最高記録を保存","已保存最高记录"):L6("현재 창에만 보관 중","Saved for this tab only","このタブでのみ保存","仅限当前标签页"))+'</span></p>'+button('next',count()===3?L6("여행 여권 보기","View passport","旅券を見る","查看护照"):L6("다음 여행지","Next stop","次の名所へ","下一站"),'gold')+button('savePic',L6("방금 찍은 사진 저장","Save this photo","この写真を保存","保存刚拍的照片"),'answer'),()=>menu())
+ albumStatusW6(albumTaskW6)
  bind('savePic',()=>{const a=document.createElement('a');a.download=D.slug+'-'+(i+1)+'.jpg';a.href=pic;a.click()})
  bind('next',()=>{if(count()===3){menu();album()}else{let k=(i+1)%3;while(pics[k])k=(k+1)%3;menu(k)}})
  }))
@@ -272,11 +315,30 @@ function tick(dt,t){if(lost8||inspecting6||running6)return;
  }
   if(mode==='camera'){phase+=dt*2;$('#needle').style.left=(50+Math.sin(phase)*49)+'%'}
  if(mode==='menu')return
+ // Preserve the full input rate while coalescing expensive touch redraws.
+ if(mode==='walk'&&!lensOpen&&dirty&&lastDraw>0&&t-lastDraw<(gl?14:30)&&timing21.requested==null)return
  if(dirty||(!gl&&!steady22&&climate8[1]>=2&&mode==='walk'&&t-lastDraw>85&&!document.getElementById('pop'))||(gl&&mode==="walk" &&!lensOpen&&t-lastDraw>55&&!document.getElementById("pop"))||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0?40:32))){
  render(clock,mode==='menu',mode!=='menu'&&mode!=='walk',x,z,moving);lastDraw=t;dirty=false
  }
 }
-function loop(t){let dt=Math.max(0,Math.min(.18,(t-prevT)/1000));prevT=t;if(!document.hidden)tick(dt,t);requestAnimationFrame(loop)}
+// Only one normal play callback is outstanding, including the initial one.
+// Rides and performance tests keep their own clocks and animation callbacks.
+let queuedW6=true,parkedW6=false
+function activeW6(){
+ return !parkedW6&&!document.hidden&&!lost8&&!inspecting6&&!running6&&mode!=='menu'
+}
+function resumeWalkW6(){
+ if(!activeW6())return
+ prevT=typeof performance==='undefined'?0:performance.now()
+ lastDraw=-1;budget.last=0;dirty=true
+ if(!queuedW6){queuedW6=true;requestAnimationFrame(loop)}
+}
+window.addEventListener('pagehide',()=>{parkedW6=true})
+window.addEventListener('pageshow',()=>{parkedW6=false;resumeWalkW6()})
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)resumeWalkW6()})
+function loop(t){
+ if(!activeW6()){queuedW6=false;return}
+ let dt=Math.max(0,Math.min(.18,(t-prevT)/1000));prevT=t;if(!document.hidden)tick(dt,t);requestAnimationFrame(loop)}
 window.onkeydown=e=>{if(lost8||inspecting6||running6)return;
  // Leave navigation, text input and native controls to the browser.
  if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.target?.isContentEditable||['SELECT','INPUT','TEXTAREA','OPTION'].includes(e.target?.tagName))return
@@ -327,11 +389,19 @@ const seals8=(()=>{
   return s
  }
  function sync(){
-  try{join(localStorage.getItem(key))}catch{durable=false}
+  let previous,readable=true
+  try{previous=localStorage.getItem(key);join(previous)}catch{durable=false;readable=false}
   if(mark&&(data[markBit]&2)){mark.visible=false;mark=null}
   for(let k=0;k<width(here);k++)if(pics[k])data[offset(here)+k]|=1
-  try{localStorage.setItem(key,encode());durable=true}catch{durable=false}
+  if(!readable)return
+  try{const merged=encode();if(previous!==merged)localStorage.setItem(key,merged);durable=true}catch{durable=false}
  }
+ if(typeof window!=='undefined')window.addEventListener?.('storage',e=>{
+  if(e?.key===key&&valid(e.newValue)){
+   join(e.newValue)
+   try{if(localStorage.getItem(key)!=null)sync()}catch{durable=false}
+  }
+ })
  const subtotal=(r,m)=>data.slice(offset(r),offset(r)+width(r)).filter(v=>v&m).length
  const total=m=>data.filter(v=>v&m).length
  const count=()=>total(2)+' / 60'

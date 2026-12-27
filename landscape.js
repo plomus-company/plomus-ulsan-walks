@@ -792,7 +792,7 @@ function fieldPanel6(course,playing=false,explore=false){
  '<div id="relief6"></div><p>'+L6('30 m 간격으로 본 지표입니다. 나무와 건물이 포함되며 화면의 높이는 과장했습니다. 산책길은 가상 코스입니다.','30 m surface grid including trees and buildings. Heights are exaggerated. Fictional trail.','樹木や建物を含む30 m間隔の表層です。高さを強調した仮想コースです。','30 米间隔的地表包含树木与建筑。高度已夸大，步道为虚构。')+'</p>'+
  '<div class="source6">Copernicus DEM GLO-30 · ESA WorldCover 2021 · '+link('./credits.txt',L6('출처와 이용 조건','Sources & terms','出典と利用条件','来源与使用条款'))+'</div>'+
  (!playing?'<button id="run6">'+L6('이 기기에서 성능 측정 · 10초','Run 10 s test','端末テスト · 10秒','设备测试 · 10 秒')+'</button><p id="stats6">'+escape6((lastKey7===testKey7(course)&&last6)||L6('모바일 성능 검증 중 · 게임 기록은 바뀌지 않으며 결과는 전송하지 않습니다.','Mobile testing in progress. Results stay on this device. Progress is unchanged.','モバイル性能を検証中。結果は送信されません。','移动性能验证中。结果不会上传。'))+'</p>':'')
- el.onclose=()=>{inspecting6=false;el.remove();dirty=true}
+ el.onclose=()=>{inspecting6=false;el.remove();dirty=true;resumeWalkW6()}
  document.body.appendChild(el)
  setup8(el,playing,course)
  if(photo)compareSceneW5(el,photo,playing)
@@ -942,7 +942,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={meter:'KW-M1',webPatch:'W5',attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
+   report8={meter:'KW-M1',webPatch:'W6',attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
@@ -1175,7 +1175,7 @@ function renderer8(canvas){
  })
  canvas.addEventListener('webglcontextrestored',()=>{
   lost8=false;document.getElementById('recover8')?.remove()
-  r.shadowMap.needsUpdate=true;budget.last=0;resize();dirty=true
+  r.shadowMap.needsUpdate=true;budget.last=0;resize(true);dirty=true;resumeWalkW6()
  })
  return r
 }
@@ -1319,6 +1319,20 @@ function deckKey24(course){
  return 'plomus.views.24.'+(capital6?'seoul':D.slug)+'.'+course
 }
 const session24=new Map()
+// Only reconcile local courses and the two known bits. Leave explicit clears alone.
+function reconcileDeckW6(e){
+ if(!e?.key||!e.key.startsWith('plomus.views.24.')||!/^[123]$/.test(e.newValue))return
+ const k=Number(e.key.split('.').pop())
+ if(!Number.isInteger(k)||k<0||k>=(capital6?12:3)||deckKey24(k)!==e.key)return
+ try{
+  const now=localStorage.getItem(e.key)
+  if(!/^[123]$/.test(now))return
+  const joined=Number(now)|Number(e.newValue)|(session24.get(e.key)||0)
+  session24.set(e.key,joined)
+  if(joined!==Number(now))localStorage.setItem(e.key,String(joined))
+ }catch{}
+}
+if(typeof window!=='undefined')window.addEventListener?.('storage',reconcileDeckW6)
 function visited24(course){
  const key=deckKey24(course)
  let bits=session24.get(key)||0
@@ -1501,13 +1515,14 @@ function buildStop24({center,side,edge,reach,id}){
 }
 // Coherent wind and two crossing swells. Uniform updates do not upload geometry.
 function atmosphere24(world){
- return world.userData.motion24??={time:{value:0},wind:{value:0},sky:{value:new T.Color()},sun:{value:new T.Vector3()},tint:{value:new T.Color()}}
+ return world.userData.motion24??={rain:{value:0},time:{value:0},wind:{value:0},sky:{value:new T.Color()},sun:{value:new T.Vector3()},tint:{value:new T.Color()}}
 }
 function refresh24(world){
  leaves24(world,climate8[0])
  const a=world.userData.air8,m=atmosphere24(world)
  const calm=capital6?steadyPOV:steady22
  m.time.value=calm||typeof performance==='undefined'?0:performance.now()*.001
+ m.rain.value=climate8[1]===2?1:0
  m.wind.value=calm?0:climate8[1]===2?.037:.021
  if(!a)return
  m.sky.value.copy(world.fog.color).lerp(a.hemi.color,.21).multiplyScalar(.26*a.hemi.intensity)
@@ -1533,30 +1548,39 @@ function waves24(mesh){
  const mat=mesh.material,m=atmosphere24(sc)
  sc.userData.water8=mat
  mat.userData.water221=true;mat.roughness=.29;mat.metalness=.13
- mat.customProgramCacheKey=()=> 'kw-waves-25c'
+ mat.customProgramCacheKey=()=> 'kw-waves-w6'
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{kwTime:m.time,kwSky:m.sky,kwSun:m.sun,kwTint:m.tint})
+  Object.assign(s.uniforms,{kwTime:m.time,kwSky:m.sky,kwSun:m.sun,kwTint:m.tint,kwRain:m.rain})
   s.vertexShader='uniform float kwTime; varying vec3 kwPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    float sea24=sin(dot(position.xz,vec2(.69,.84))+kwTime*1.25);
    float swell24=sin(dot(position.xz,vec2(-.53,1.41))-kwTime*1.93);
    transformed.y+=sea24*.027+swell24*.013;
    kwPoint=(modelMatrix*vec4(transformed,1.)).xyz;`)
-  s.fragmentShader='uniform float kwTime; uniform vec3 kwSky,kwSun,kwTint; varying vec3 kwPoint;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  s.fragmentShader='uniform float kwTime,kwRain; uniform vec3 kwSky,kwSun,kwTint; varying vec3 kwPoint;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+   // Analytical waves drive both the physical light model and the sky reflection.
+   // Use a screen-space footprint to attenuate ripples before they alias.
    vec3 eye24=normalize(cameraPosition-kwPoint);
    // Large-wave slopes follow the vertex displacement. Fade fine chop at distance.
    vec2 phase25=vec2(dot(kwPoint.xz,vec2(.69,.84)),dot(kwPoint.xz,vec2(-.53,1.41)))+kwTime*vec2(1.25,-1.93);
    vec2 big25=cos(phase25)*vec2(.027,.013);
    vec2 slope24=big25.x*vec2(.69,.84)+big25.y*vec2(-.53,1.41);
-   vec2 chop25=cos(mat2(4.7,-6.8,8.1,4.3)*kwPoint.xz+kwTime*vec2(-2.2,2.9));
-   vec3 delta25=cameraPosition-kwPoint;
-   slope24+=chop25*vec2(.039,.055)*(1.-smoothstep(196.,1600.,dot(delta25,delta25)));
+   vec2 fineW6=mat2(4.7,-6.8,8.1,4.3)*kwPoint.xz+kwTime*vec2(-2.2,2.9);
+   vec2 bandW6=vec2(1.)-smoothstep(vec2(.95),vec2(3.14),fwidth(fineW6));
+   vec2 rippleW6=cos(fineW6)*bandW6*(1.+.34*kwRain);
+   slope24+=rippleW6.x*vec2(.020,.034)+rippleW6.y*vec2(-.041,.026);
    vec3 n24=normalize(vec3(-slope24.x,1.,-slope24.y));
+   normal=mat3(viewMatrix)*n24;
+   roughnessFactor=clamp(.226+.07*kwRain+.065*(2.-bandW6.x-bandW6.y),.21,.44);
+   `).replace('#include <opaque_fragment>',`
    float rim24=1.-clamp(dot(eye24,n24),0.,1.);
    vec3 refl24=reflect(-eye24,n24);
    float h25=clamp(dot(refl24,kwSun),0.,1.);
-   float glint24=pow(h25,84.)+.13*pow(h25,10.);
-   float fresnel25=.026+.69*pow(rim24,5.);
+   float glint24=.61*pow(h25,102.)+.097*pow(h25,10.);
+   float fresnel25=.021+.76*rim24*rim24*rim24*rim24*rim24;
+   // Amber lamps and shaded piers were baked into colour during scene assembly.
+   float facetW6=clamp(.5+.25*(rippleW6.x+rippleW6.y),0.,1.);
+   outgoingLight*=mix(.87,1.13,facetW6);
    vec3 haze25=mix(kwSky*vec3(1.13,1.07,.99),kwSky*vec3(.49,.74,1.03),clamp(1.6*refl24.y,0.,1.));
    outgoingLight=mix(outgoingLight*vec3(.88,1.01,.99),haze25,fresnel25);
    outgoingLight=mix(outgoingLight,kwSky,.028+.12*rim24*rim24)+kwTint*glint24;
@@ -1683,6 +1707,83 @@ function air8(world,camera){
  for(let j=0;j<n;j++)p.setXYZ(j,((j*37.211)%24)-12+Math.sin(j+t*.9),8-((j*4.2+t*speed)%12),((j*19.854)%26)-13)
  p.clearUpdateRanges();p.addUpdateRange(0,n*3);p.needsUpdate=true;g.setDrawRange(0,n)
 }
+// Optional local field recorder. Only the opt-in route of the private lab enables it.
+// No positions, key values, device identifiers or images leave the game.
+function fieldMeterW6(){
+ if(typeof location==='undefined'||!location.pathname?.includes('/lab25/')||
+    !new URLSearchParams(location.search).has('playcheck'))return null
+ let first,prev,startWall,job,all=0,moved=0,maxGap=0,seconds=-1,priorMove=false,finish=false
+ let button,source,report
+ const intervals=Array.from({length:180},()=>({frames:0,movingMs:0,manualMs:0,manualFrames:0,slow:0}))
+ function stop(reason){
+  if(finish||first==null)return
+  finish=true;clearInterval(job)
+  const durationMs=performance.now()-first,wallMs=Date.now()-startWall
+  const complete=reason==='elapsed'&&durationMs>=1800000&&Math.abs(durationMs-wallMs)<2000
+  const segments=intervals.slice(0,Math.min(180,Math.floor(durationMs/10000)+1))
+  const manualMs=segments.reduce((a,s)=>a+s.manualMs,0),manualFrames=segments.reduce((a,s)=>a+s.manualFrames,0)
+  const manualFps=manualMs>0?manualFrames*1000/manualMs:null
+  report={measurement:'actual-walk',webPatch:'W6',...source,complete,reason,durationMs,wallMs,
+     draws:all,movingMs:moved,maxDrawGapMs:maxGap,manualMs,manualFrames,manualFps,segments,
+     automatedBrowser:navigator.webdriver===true,deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other'}
+  let saved=false
+  try{sessionStorage.setItem('kw6.play.last',JSON.stringify(report));saved=true}catch{}
+  if(!button)return
+  button.textContent=(complete?'30분 종료':'측정 종료')+' · 결과 보기'
+  button.onclick=()=>{
+    const box=document.createElement('dialog')
+    box.style.cssText='width:min(88vw,430px);padding:22px;border-radius:16px;border:0;background:#f6f8f6;color:#183b36;font:16px/1.65 system-ui;white-space:pre-line'
+    box.textContent=(complete?'30분 경과':'중간 종료')+' · '+Math.floor(durationMs/1000)+'초\n직접 이동 '+(manualMs/1000).toFixed(1)+'초 · '+(manualFps==null?'FPS 미확인':manualFps.toFixed(1)+' FPS')+'\n걸을 때 연속으로 그린 프레임 간격만 계산합니다. 정지·자동 이동은 제외합니다. 30분 경과만으로 성능을 판정하지 않습니다.\n'+(saved?'최근 결과는 이 탭에만 남습니다.':'탭 저장 실패 · 닫기 전에 파일로 저장하세요.')
+    const save=document.createElement('button'),close=document.createElement('button')
+    save.textContent='측정 JSON 저장';close.textContent='닫기'
+    for(const b of [save,close]){b.style.cssText='margin-top:14px;padding:12px 16px;background:#164640;color:white;border-radius:10px;font:600 16px system-ui';box.appendChild(b)}
+    save.onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));a.href=u;a.download='Walks-W6-play.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+    close.onclick=()=>box.close();box.onclose=()=>box.remove();document.body.appendChild(box);box.showModal()
+  }
+ }
+ function monitor(){
+  if(finish)return
+  if(document.hidden||lost8||running6||inspecting6||mode!=='walk'||(capital6?idx:i)!==source.course)return stop('interrupted')
+  if(cv.width!==source.width||cv.height!==source.height||budget.tier!==source.tier)source.settingsChanged=true
+  const ms=performance.now()-first
+  if(ms>=1800000)return stop('elapsed')
+  const n=Math.floor(ms/1000)
+  if(n!==seconds){
+    seconds=n;button.textContent='● '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+' · 종료'
+  }
+ }
+ return function(){
+  if(finish)return
+  const now=performance.now(),movingNow=capital6?walking:moving,manual=movingNow&&!(capital6?auto:go)
+  if(first==null){
+   first=prev=now;startWall=Date.now()
+   source={region:capital6?'seoul':D.slug,course:capital6?idx:i,engine:gl?'WebGL2':'CPU',width:cv.width,height:cv.height,tier:budget.tier,settingsChanged:false}
+   button=document.createElement('button');button.type='button'
+   button.style.cssText='position:fixed;z-index:9999;right:8px;top:calc(42% + env(safe-area-inset-top,0px));padding:9px 12px;min-height:44px;border-radius:22px;background:#133d38ed;color:white;font:600 14px system-ui;touch-action:manipulation'
+   button.onclick=()=>stop('user')
+   document.body.appendChild(button)
+   window.addEventListener('pagehide',()=>stop('pagehide'),{once:true})
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('hidden')})
+   window.addEventListener('blur',()=>stop('blur'),{once:true})
+   window.addEventListener('resize',()=>stop('resize'),{once:true})
+   job=setInterval(monitor,300);monitor()
+  }
+  if(finish)return
+  if((capital6?idx:i)!==source.course)return stop('course')
+  const age=now-first,dt=now-prev
+  if(age>=1800000)return stop('elapsed')
+  const s=intervals[Math.floor(age/10000)]
+  ++all;++s.frames
+  maxGap=Math.max(maxGap,dt)
+  if(dt>0&&movingNow&&priorMove!==false){
+   moved+=dt;s.movingMs+=dt
+   if(manual&&priorMove===2){++s.manualFrames;s.manualMs+=dt;if(dt>50)++s.slow}
+  }
+  prev=now;priorMove=movingNow?(manual?2:1):false
+ }
+}
+const recordWalkW6=fieldMeterW6()
+
 function drawWithBudget(world,camera,drawScene){
  if(lost8)return
  if(budget.rescale){budget.rescale=false;resize()}
@@ -1701,6 +1802,7 @@ function drawWithBudget(world,camera,drawScene){
   }
  }
  drawScene()
+ if(recordWalkW6&&world===sc&&mode==='walk'&&!inspecting6&&!running6&&!document.hidden)recordWalkW6()
  if(world===sc&&mode==='walk'&&timing21.requested!=null&&!running6){
   const ready=performance.now()
   timing21.firstWalkMs=Math.round(ready-timing21.requested);timing21.requested=null
@@ -1768,7 +1870,8 @@ function surface25(material,kind){
  if(material.userData.grain25)return
  material.userData.grain25=true
  const glass=kind===10,wood=kind===1||kind===7
- material.customProgramCacheKey=()=>glass?'kw25c-window':wood?'kw25c-wood':'kw25c-stone'
+ const filmW6=atmosphere24(sc)
+ material.customProgramCacheKey=()=>glass?'kw25c-window':wood?'kw-w6-wood':'kw-w6-stone'
  material.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 anchor25;\n'+s.vertexShader.replace('#include <project_vertex>',`
    vec4 anchored25=vec4(transformed,1.);
@@ -1793,6 +1896,31 @@ function surface25(material,kind){
     float ring25=sin(32.*(anchor25.y+.035*patch25)+3.*anchor25.z);
     outgoingLight*=1.+.039*ring25*(1.-smoothstep(3.,10.,length(vViewPosition)));
    `:'')
+  // Rain collects on upward-facing surfaces, more strongly inside dark pores.
+  // Reuse the albedo sample. The weather can change without recompilation.
+  if(!glass){
+   Object.assign(s.uniforms,{kwRain:filmW6.rain,kwSky:filmW6.sky})
+   s.fragmentShader='uniform float kwRain; uniform vec3 kwSky;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    float wetW6=0.;
+    if(kwRain>.5){
+     float pitW6=.5;
+     #ifdef USE_MAP
+      pitW6=1.-smoothstep(.23,.69,sampledDiffuseColor.g);
+     #endif
+     float faceW6=smoothstep(.14,.91,dot(nonPerturbedNormal,viewMatrix[1].xyz));
+     wetW6=(.16+.84*faceW6)*(.48+.51*pitW6);
+     roughnessFactor=mix(roughnessFactor,.18,.84*wetW6);
+     diffuseColor.rgb*=1.-wetW6*vec3(.32,.29,.27);
+    }`).replace('#include <opaque_fragment>',`
+    if(kwRain>.5){
+     vec3 viewW6=normalize(vViewPosition);
+     float rimW6=1.-clamp(dot(viewW6,normal),0.,1.);
+     float skyW6=smoothstep(-.04,.29,dot(reflect(-viewW6,normal),viewMatrix[1].xyz));
+     outgoingLight=mix(outgoingLight,kwSky,wetW6*skyW6*(.035+.56*rimW6*rimW6*rimW6));
+    }
+    #include <opaque_fragment>`)
+  }
   s.fragmentShader='varying vec3 anchor25;\n'+s.fragmentShader.replace('#include <opaque_fragment>',wash+'\n#include <opaque_fragment>')
  }
 }
@@ -1823,7 +1951,7 @@ function stampMaterial(m,index){
  m.roughness=[.78,.66,.93,.93,.84,.83,.82,.65,.58,.94,.23,.21,.6,.82,.58,.95][index]
  if(m.isMeshStandardMaterial){
   m.metalness=index===10?.27:index===11?.16:0
-  if(index!==10&&(budget.tier>0||index===11)){m.bumpMap=tex;m.bumpScale=[.024,.014,.032,.018,.088,.095,.033,.012,.04,.013,0,.08,.004,.002,.003,.022][index]}
+  if(index!==10&&index!==11&&budget.tier>0){m.bumpMap=tex;m.bumpScale=[.024,.014,.032,.018,.088,.095,.033,.012,.04,.013,0,.08,.004,.002,.003,.022][index]}
   // Preserve porous stone and timber grain under glancing light. A single
   // shared linear-space texture is derived per material, never per object.
   if(budget.tier>0&&[0,1,4,5,6,7,8].includes(index)){
@@ -1951,11 +2079,23 @@ if(!gl){
   ctx=cv.getContext('2d')
   if(!ctx){const c=cv.cloneNode(false);cv.replaceWith(c);cv=c;ctx=cv.getContext('2d')}
  }
-function resize(){
- const w=innerWidth,h=innerHeight;cam.aspect=w/h
- let k=resolutionRatio(!!gl,w,h)
- cv.width=Math.round(w*k);cv.height=Math.round(h*k)
- if(gl)gl.setSize(cv.width,cv.height,false)
+function resize(force=false){
+ const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
+ cam.aspect=w/h
+ const k=resolutionRatio(!!gl,w,h)
+ const px=Math.max(1,Math.round(w*k)),py=Math.max(1,Math.round(h*k))
+ // A CSS resize can fire repeatedly without changing the drawing buffer.
+ // Assigning even the same canvas width resets all pixels.
+ const d=resize.appliedW6
+ if(force===true||!d||d.gl!==gl||d.w!==w||d.h!==h||d.k!==k||px!==cv.width||py!==cv.height){
+  if(gl){
+   gl.setSize(px,py,false)
+  }else{
+   if(cv.width!==px)cv.width=px
+   if(cv.height!==py)cv.height=py
+  }
+  resize.appliedW6={gl,w,h,k}
+ }
 }
 resize();window.addEventListener('resize',resize)
 const boxGeo=new T.BoxGeometry(),round=new T.IcosahedronGeometry(1,gl?1:0),oct=new T.OctahedronGeometry(1),tubes=new Map(),mats=new Map()

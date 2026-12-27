@@ -637,6 +637,29 @@ function pathLight25(){
   }
  }
 }
+// Reuse the static occluder grid and existing water vertices. This is a
+// near-bank lighting proxy, not a second camera or a dynamic reflection pass.
+function bakeRiverW6(o,amount){
+ const {position:p,color:c}=o.geometry.attributes
+ const lamps=[]
+ for(const b of sc.children)if(b.isSprite&&b.userData.lightHalo)lamps.push(b.position)
+ for(let j=0;j<p.count;j++){
+  const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
+  // Low piers and towers occlude part of the local sky. Avoid turning
+  // open water into a continuous flat band by following geometry height.
+  const shade=Math.min(.5,amount(x,y,z)*1.29)
+  let glow=0
+  if(Math.abs(x)<25)for(const b of lamps){
+   const dz=z-b.z
+   if(dz< -4||dz>9||y>=b.y)continue
+   const dx=x-b.x
+   const w=1-.13*dx*dx-.023*(dz-2)*(dz-2)
+   if(w>0)glow+=w*w
+  }
+  glow=Math.min(1,glow)*(night?.32:.059)
+  c.setXYZ(j,c.getX(j)*(1.-shade)+glow,c.getY(j)*(1.-.86*shade)+.5*glow,c.getZ(j)*(1.-.68*shade)+.124*glow)
+ }
+}
 function daylight221(groups){
  const N=192,tops=new Float32Array(N*N).fill(-100),tint=new T.Color()
  for(const {lit,arr} of groups.values())if(!lit){
@@ -665,7 +688,8 @@ function daylight221(groups){
   return .061*sky
  }
  for(const mesh of sc.children){
-  if(mesh.userData.surface===undefined||mesh.userData.surface===21||mesh.material.isMeshBasicMaterial||mesh.userData.terrain6!==undefined)continue
+  if(mesh.userData.surface===21){bakeRiverW6(mesh,amount);continue}
+  if(mesh.userData.surface===undefined||mesh.material.isMeshBasicMaterial||mesh.userData.terrain6!==undefined)continue
   const {position:p,color:c}=mesh.geometry.attributes
   if(!c)continue
   for(let j=0;j<p.count;j++){
