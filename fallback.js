@@ -6,7 +6,25 @@ const ecoShade25=new Uint8Array(65536)
 for(let ch=0;ch<256;ch++)for(let i=0;i<256;i++){
  ecoShade25[(ch<<8)+i]=Math.min(255,ch*((i*3+118)>>2)>>7)
 }
+// KW-X5. Use the same projected silhouette in the software renderer.
+// Recover world X/Z from the unwrapped 0.16 / 0.288 water UV lattice.
+function reflectX5(pixel,bank,wx,wz,luma){
+ if(wz<.18||cam.position.z-wz<.46)return pixel
+ const ratio=wz/(cam.position.z-wz),chop=(luma-128)*.0055
+ const x=(wx+(wx-cam.position.x)*ratio+chop)*4+128
+ const y=((cam.position.y-bank.level)*ratio+chop*.58)*4
+ if(x<0||x>=256||y<0||y>=96)return pixel
+ const off=4*((x|0)+256*(y|0)),b=bank.data
+ if(!b[off+3])return pixel
+ const weight=b[off+3]*(.0017+.000006*luma)*Math.min(1,wz*.5,(96-y)*.15,x*.16,(256-x)*.16)
+ const i=1-weight
+ const red=(pixel&255)*i+bank.srgb[b[off]]*weight
+ const green=((pixel>>8)&255)*i+bank.srgb[b[off+1]]*weight
+ const blue=((pixel>>16)&255)*i+bank.srgb[b[off+2]]*weight
+ return 0xff000000|red|((green|0)<<8)|((blue|0)<<16)
+}
 function raster(a,b,c,color,w,h,texture){
+ const bank=texture&&texture===surfaceTiles[11]?sc.userData.bankX5:null
  const ax=a[0],ay=a[1],bx=b[0],by=b[1],cx=c[0],cy=c[1]
  const dy1=by-cy,dy2=cy-ay,dx1=cx-bx,dx2=ax-cx,area=dy1*dx2+dx1*(ay-cy)
  if(Math.abs(area)<.07)return
@@ -14,7 +32,7 @@ function raster(a,b,c,color,w,h,texture){
  const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(ay,by,cy)))
  if(x0>x1||y0>y1)return
  let du=dy1/area,dv=dy2/area,C=1/c[2],A=1/a[2]-C,B=1/b[2]-C
- let buf,mask,sz,uc,ua,ub,vc,va,vb
+ let buf,mask,sz,uc,ua,ub,vc,va,vb,dxX5=0,dzX5=0
  if(texture){
   const level=Math.min(4,Math.max(0,Math.floor(Math.log2(Math.max(1,(a[2]+b[2]+c[2])*.133)))+(budget.tier===0?1:0)))
   buf=texture.levels[level];sz=256>>level;mask=sz-1
@@ -23,6 +41,7 @@ function raster(a,b,c,color,w,h,texture){
   if(texture===surfaceTiles[11]){
    const dt=sc.userData.motion24?.time.value||0
    const u=sz*((dt*.043)%1),v=sz*((dt*.018)%1)
+   dxX5=u;dzX5=v
    uc+=u*C;ua+=u*A;ub+=u*B;vc-=v*C;va-=v*A;vb-=v*B
   }
  }
@@ -62,6 +81,7 @@ function raster(a,b,c,color,w,h,texture){
     const ix=((u*ua+q*ub+uc)*iz+8388608)&mask,iy0=((u*va+q*vb+vc)*iz+8388608)&mask
     const l=buf[iy0*sz+ix]
     pixels[k]=0xff000000|ecoShade25[(red<<8)+l]|(ecoShade25[(green<<8)+l]<<8)|(ecoShade25[(blue<<8)+l]<<16)
+    if(bank)pixels[k]=reflectX5(pixels[k],bank,((u*ua+q*ub+uc)*iz-dxX5)/(sz*.16),-((u*va+q*vb+vc)*iz+dzX5)/(sz*.288),l)
    }
    continue
   }
@@ -85,6 +105,7 @@ function raster(a,b,c,color,w,h,texture){
    }
    const f=(luma*3+118)>>2
    pixels[k]=0xff000000|Math.min(255,red*f>>7)|(Math.min(255,green*f>>7)<<8)|(Math.min(255,blue*f>>7)<<16)
+    if(bank)pixels[k]=reflectX5(pixels[k],bank,((u*ua+q*ub+uc)*zTex-dxX5)/(sz*.16),-((u*va+q*vb+vc)*zTex+dzX5)/(sz*.288),luma)
   }
  }
 }

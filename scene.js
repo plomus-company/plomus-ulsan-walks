@@ -103,7 +103,7 @@ function riverSurface(){
   color.setXYZ(k,value.r,value.g,value.b)
  }
  waves24(lake)
- // Short, foreshortened highlights break up the reflections on the water.
+ // KW-X5. Short, foreshortened highlights break up the reflections on the water.
  const P=[],C=[],I=[],tint=new T.Color()
  for(let j=0;j<(gl?134:47);j++){
   const z=8+(j*14.711)%53,x=curve(z)+(j%2?1:-1)*(4.61+7.2*Math.abs(Math.sin(j*15.32)))
@@ -113,12 +113,23 @@ function riverSurface(){
   for(const f of [.58,1.32,.53,.89])C.push(tint.r*f,tint.g*f,tint.b*f)
   I.push(b,b+1,b+3,b+3,b+1,b+2)
  }
- facets(P,C,I,true)
- for(let i=0;i<(gl?960:340);i++){
+ // Foam and rippled reflections are flat. Batch two tapered triangles per
+ // glint instead of instancing six-sided boxes, with no extra texture.
+ const count=gl?960:340
+ for(let i=0;i<count;i++){
   const z=R()*73-12,x=(R()-.5)*70,shine=Math.abs(x-9+.12*z)<1+R()*3||night&&site.model==='bridge'&&Math.abs(x+10)<2.2
   if(z>11&&Math.abs(x-curve(z))<3.45)continue
-  box(shine?glow:night?0x365179:dusk?0xb19581:0x6caaad,x,-.42,z,.12+R()*1.45,.012,.025+R()*.07,null,true)
+  const w=.06+R()*.725,h=.016+R()*.038,q=P.length/3
+  // Consume the same random sequence on all qualities so the next
+  // building, rock and tree positions do not move when quality changes.
+  if(gl&&budget.tier===0&&!shine&&i%2)continue
+  P.push(x-w,-.411,z,x,-.408,z-h,x+w,-.409,z+h*.31,x,-.412,z+h)
+  tint.set(shine?glow:night?0x446b84:dusk?0xd5bca0:0x81bac2)
+  for(const f of [.52,1.26,.6,.92])C.push(f*tint.r,f*tint.g,f*tint.b)
+  I.push(q,q+1,q+2,q+2,q+3,q)
  }
+ facets(P,C,I,true)
+ sc.userData.glintsX5={strips:I.length/6,triangles:I.length/3}
 }
 // A lofted stone walkway or elevated waterside timber boardwalk.
 function hikingPath(){
@@ -700,6 +711,8 @@ function bakeRiverW6(o,amount){
  }
 }
 function daylight221(groups){
+ // KW-X5. Capture only the static objects before adding tokens and UI.
+ bankX5(groups)
  const N=192,tops=new Float32Array(N*N).fill(-100),tint=new T.Color()
  for(const {lit,arr} of groups.values())if(!lit){
   for(const [tr] of arr){

@@ -358,6 +358,19 @@ function reliefViewX1(g){
  }
 // KW-X2. Keep physical surface samples separate from simulated light and colour.
  let season=0,weather=0,light=0
+ // KW-X5. Neighbour count is a shoreline colour cue, not bathymetry.
+ // Compute once for all weather and lighting combinations.
+ const edgeX5=new Float32Array(n*n)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const p=j*n+i
+  if(cover[p]!==80)continue
+  let score=0
+  for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+   if(i+dx<0||j+dz<0||i+dx>=n||j+dz>=n)continue
+   if(cover[p+dx+n*dz]!==80)score+=1/(1+dx*dx+dz*dz)
+  }
+  edgeX5[p]=Math.min(1,score*.31)
+ }
  const shades=new Float32Array(n*n)
  function style(s,w,l){
   if(![s,w,l].every(Number.isInteger)||s<0||s>4||w<0||w>3||l<0||l>3)return
@@ -380,6 +393,10 @@ function reliefViewX1(g){
     if(tree)tone=v>.45?[148,169,176]:[85,109,119]
     if(field||grass||code===60)tone=[221,232,237]
     if(code===50)tone=[200,209,213]
+   }
+   if(code===80){
+    const shore=edgeX5[i]
+    tone=[27+34*shore,99+52*shore,143+22*shore]
    }
    const shade=shades[i],shadeWet=weather===2?.73:weather===1?.88:1
    for(let c=0;c<3;c++)colors[3*i+c]=tone[c]*shade*gain[c]*shadeWet
@@ -946,7 +963,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={meter:'KW-M1',webPatch:'W7',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
+   report8={meter:'KW-M1',webPatch:'X5',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
@@ -1577,20 +1594,69 @@ function wind24(mat,world,halo){
    #endif`)
  }
 }
+// KW-X5. Flatten only the fixed distant shore into a small colour strip.
+// The horizontal axis is world X and the vertical axis is height above water.
+// Perspective and ripples are applied on lookup. No second scene render.
+function bankX5(groups){
+ const bank=sc.userData.bankX5
+ if(!bank||bank.built)return
+ bank.built=true
+ const pixels=bank.data,depth=new Float32Array(256*96).fill(-100)
+ const color=new T.Color()
+ for(const {arr,lit} of groups.values())for(const [mat,c] of arr){
+  const a=mat.elements,x=a[12],y=a[13]-bank.level,z=a[14]
+  if(z>7.4||z< -46||Math.abs(x)>66||y<.18||y>32)continue
+  // Rasterize long members as lines, not their axis-aligned bounds.
+  let major=0,span=0,minor=0
+  for(let k=0;k<12;k+=4){
+   const len=Math.abs(a[k])+Math.abs(a[k+1])
+   if(len>span){minor=span;major=k;span=len}else minor=Math.max(minor,len)
+  }
+  if(span<.09)continue
+  const dx=4*a[major],dy=4*a[major+1],d2=dx*dx+dy*dy
+  const r=Math.max(lit?.76:.57,Math.min(32,minor*1.87)),cx=128+x*4,cy=4*y
+  const l=Math.max(0,Math.floor(cx-Math.abs(dx)*.5-r)),right=Math.min(255,Math.ceil(cx+Math.abs(dx)*.5+r))
+  const low=Math.max(0,Math.floor(cy-Math.abs(dy)*.5-r)),top=Math.min(95,Math.ceil(cy+Math.abs(dy)*.5+r))
+  color.set(c)
+  const value=lit?255:night?62:136
+  for(let j=low;j<=top;j++)for(let i=l;i<=right;i++){
+   const at=j*256+i,rank=z+(lit?.37:0)
+   if(depth[at]>rank)continue
+   const u=i+.5-cx,v=j+.5-cy,t=Math.max(-.5,Math.min(.5,(dx*u+dy*v)/d2))
+   if((u-dx*t)**2+(v-dy*t)**2>r*r)continue
+   depth[at]=rank
+   pixels[4*at]=Math.min(255,5+value*color.r)
+   pixels[4*at+1]=Math.min(255,7+value*color.g)
+   pixels[4*at+2]=Math.min(255,11+value*color.b)
+   pixels[4*at+3]=lit?255:160
+  }
+ }
+ if(gl){
+  const tex=new T.DataTexture(pixels,256,96,T.RGBAFormat)
+  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+  bank.map.value=tex
+  const clear=()=>{if(--bank.owners===0){tex.dispose();bank.map.value=null}}
+  for(const m of bank.materials)m.addEventListener('dispose',clear)
+ }
+}
 function waves24(mesh){
+ const bank=sc.userData.bankX5??={data:new Uint8Array(256*96*4),level:capital6?.03:-.50,
+  map:{value:null},materials:[],owners:0,built:false,
+  srgb:gl?null:Uint8Array.from({length:256},(_,i)=>Math.round(255*Math.pow(i/255,1/2.2)))}
+ bank.owners++;bank.materials.push(mesh.material)
  const mat=mesh.material,m=atmosphere24(sc)
  sc.userData.water8=mat
  mat.userData.water221=true;mat.roughness=.29;mat.metalness=.13
- mat.customProgramCacheKey=()=> 'kw-waves-w6'
+ mat.customProgramCacheKey=()=> 'kw-waves-x5'
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{kwTime:m.time,kwSky:m.sky,kwSun:m.sun,kwTint:m.tint,kwRain:m.rain})
+  Object.assign(s.uniforms,{kwBankX5:bank.map,kwTime:m.time,kwSky:m.sky,kwSun:m.sun,kwTint:m.tint,kwRain:m.rain})
   s.vertexShader='uniform float kwTime; varying vec3 kwPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    float sea24=sin(dot(position.xz,vec2(.69,.84))+kwTime*1.25);
    float swell24=sin(dot(position.xz,vec2(-.53,1.41))-kwTime*1.93);
    transformed.y+=sea24*.027+swell24*.013;
    kwPoint=(modelMatrix*vec4(transformed,1.)).xyz;`)
-  s.fragmentShader='uniform float kwTime,kwRain; uniform vec3 kwSky,kwSun,kwTint; varying vec3 kwPoint;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+  s.fragmentShader='uniform sampler2D kwBankX5; uniform float kwTime,kwRain; uniform vec3 kwSky,kwSun,kwTint; varying vec3 kwPoint;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
    // Analytical waves drive both the physical light model and the sky reflection.
    // Use a screen-space footprint to attenuate ripples before they alias.
    vec3 eye24=normalize(cameraPosition-kwPoint);
@@ -1617,6 +1683,18 @@ function waves24(mesh){
    vec3 haze25=mix(kwSky*vec3(1.13,1.07,.99),kwSky*vec3(.49,.74,1.03),clamp(1.6*refl24.y,0.,1.));
    outgoingLight=mix(outgoingLight*vec3(.88,1.01,.99),haze25,fresnel25);
    outgoingLight=mix(outgoingLight,kwSky,.028+.12*rim24*rim24)+kwTint*glint24;
+   // Intersect the reflected ray with the local shore plane at z=0.
+   // Project the curved skyline onto the water, fading at grazing angles.
+   vec3 rayX5=kwPoint-cameraPosition;
+   float rangeX5=kwPoint.z/max(.4,-rayX5.z);
+   vec2 hitX5=vec2(kwPoint.x+rayX5.x*rangeX5,-rayX5.y*rangeX5);
+   hitX5+=vec2(n24.x*.84,n24.z*.55)*min(13.,max(0.,kwPoint.z));
+   vec2 uvX5=hitX5/vec2(64.,24.)+vec2(.5,0.);
+   vec4 bankX=texture2D(kwBankX5,clamp(uvX5,0.,1.));
+   float gateX5=smoothstep(.05,1.8,kwPoint.z)*smoothstep(.35,2.,-rayX5.z);
+   gateX5*=1.-smoothstep(.43,.5,max(abs(uvX5.x-.5),abs(uvX5.y-.5)));
+   float weightX5=gateX5*bankX.a*(.44+.36*facetW6)*(.42+.58*rim24);
+   outgoingLight=mix(outgoingLight,bankX.rgb,weightX5);
    #include <opaque_fragment>`)
  }
 }
@@ -1776,7 +1854,7 @@ function fieldMeterW6(){
   const segments=intervals.slice(0,Math.min(180,Math.floor(durationMs/10000)+1))
   const manualMs=segments.reduce((a,s)=>a+s.manualMs,0),manualFrames=segments.reduce((a,s)=>a+s.manualFrames,0)
   const manualFps=manualMs>0?manualFrames*1000/manualMs:null
-  report={measurement:'actual-walk',webPatch:'W7',...source,complete,reason,durationMs,wallMs,
+  report={measurement:'actual-walk',webPatch:'X5',...source,complete,reason,durationMs,wallMs,
      startedAtMs:startWall,capturedAtMs:startWall+wallMs,platform:/iPhone/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'other',
      startup:typeof loadSummaryM1==='function'?loadSummaryM1():null,
      draws:all,movingMs:moved,maxDrawGapMs:maxGap,manualMs,manualFrames,manualFps,segments,
