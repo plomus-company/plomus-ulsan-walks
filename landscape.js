@@ -17,7 +17,8 @@ function arrival30(search,hash,limit){
   const walk=one('walk')
   if(!hash&&/^[1-9][0-9]?$/.test(walk)&&Number(walk)<=limit){
    empty.walk=Number(walk)-1
-   empty.notes=one('mode')==='notes'
+   empty.explore=one('mode')==='explore'
+   empty.notes=one('mode')==='notes'||empty.explore
   }
  }catch{}
  return empty
@@ -39,11 +40,11 @@ function openWalk30(){
  const n=entry30.walk
  if(n<0)return
  if(capital6){
-  if(entry30.notes){home(Math.floor(n/3));fieldPanel6(n)}
+  if(entry30.notes){home(Math.floor(n/3));fieldPanel6(n,false,entry30.explore)}
   else start(n)
  }else{
   menu(n)
-  if(entry30.notes)fieldPanel6(n)
+  if(entry30.notes)fieldPanel6(n,false,entry30.explore)
   else play()
  }
 }
@@ -188,7 +189,7 @@ function vista32(g,lift,width,height,rgba){
   }
  }
 }
-function relief9(el,course,link){
+function relief9(el,course,link,explore=false){
  const root=el.querySelector('#relief6')
  if(!root?.ownerDocument)return
  const opts=[field6[course]]
@@ -313,8 +314,280 @@ function relief9(el,course,link){
  plan.onclick=()=>{pano=false;refresh32()}
  pan.onclick=()=>{pano=true;refresh32()}
  lift.onclick=()=>{high=!high;refresh32()}
+ const free=document.createElement('button')
+ free.type='button';free.id='freeX1'
+ free.textContent=L6('자유 전망','Explore terrain','自由展望','自由探索')+' ↗'
+ free.onclick=()=>openReliefX1(el,g,title(g))
+ bar.appendChild(free)
  slider.oninput=schedule;choose(0)
+ if(explore)free.onclick()
 }
+// KW-X1. All coordinates below are offsets in metres from the grid centre.
+// No changes to the fictional path, saved photos, passport or measurement runs.
+function reliefViewX1(g){
+ const {n,step,h,cover}=g,mid=(n-1)/2,edge=mid*step,limit=(mid-8)*step
+ const ao=exposure32(g).h, colors=new Float32Array(h.length*3)
+ const palette={10:[54,102,71],20:[99,140,87],30:[124,155,95],40:[183,175,98],50:[176,161,143],60:[168,150,128],70:[223,233,238],80:[33,118,149],90:[78,140,114],95:[46,113,91],100:[121,135,104]}
+ const cap=(a,b,x)=>Math.min(b,Math.max(a,x)),rad=Math.PI/180
+ // Fixed world-space noise for illustrative canopy, rock and crop texture.
+ // Surface samples and the displayed elevation always use the unmodified grid.
+ const hash=(x,y)=>{
+  let v=Math.imul(x,1597334677)^Math.imul(y,3812015801)
+  v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b)
+  return ((v^(v>>>16))>>>0)/4294967296
+ }
+ function noise(x,z){
+  const i=Math.floor(x),j=Math.floor(z)
+  let u=x-i,v=z-j
+  u*=u*(3-2*u);v*=v*(3-2*v)
+  return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v
+ }
+ const pos={x:0,z:0,yaw:0,lift:32,tilt:0}
+ const top={x:0,z:0,h:h[mid*n+mid]},bottom={...top}
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=y*n+x,p=palette[cover[i]]||palette[30],dx=(x-mid)*step,dz=(y-mid)*step
+  if(Math.max(Math.abs(dx),Math.abs(dz))<=limit){
+   if(h[i]>top.h)Object.assign(top,{x:dx,z:dz,h:h[i]})
+   if(h[i]<bottom.h)Object.assign(bottom,{x:dx,z:dz,h:h[i]})
+  }
+  const east=h[y*n+Math.min(n-1,x+1)],west=h[y*n+Math.max(0,x-1)]
+  const south=h[Math.min(n-1,y+1)*n+x],north=h[Math.max(0,y-1)*n+x]
+  const gx=(east-west)/(2*step),gz=(south-north)/(2*step)
+  const sun=(.67+.62*gx-.406*gz)/Math.sqrt(1+gx*gx+gz*gz)
+  const shade=cover[i]===80?1:ao[i]*(.52+.82*Math.max(0,sun))
+  for(let c=0;c<3;c++)colors[3*i+c]=p[c]*shade
+ }
+ function move(x,z){
+  if(Number.isFinite(x)&&Number.isFinite(z)){
+   pos.x=cap(-limit,limit,x);pos.z=cap(-limit,limit,z)
+  }
+ }
+ function orient(a,t){
+  if(Number.isFinite(a))pos.yaw=((a%360)+360)%360
+  if(Number.isFinite(t))pos.tilt=cap(-.23,.25,t)
+ }
+ function advance(forward,right){
+  const a=pos.yaw*rad
+  move(pos.x+Math.sin(a)*forward+Math.cos(a)*right,pos.z-Math.cos(a)*forward+Math.sin(a)*right)
+ }
+ function sample(){
+  const ix=mid+Math.round(pos.x/step),iy=mid+Math.round(pos.z/step)
+  return {elevation:groundSample9(g,pos.x,pos.z),code:cover[ix+iy*n],offset:Math.hypot(pos.x,pos.z)}
+ }
+ // Cast only the visible 86 degrees. Clip to the real square, including at
+ // oblique bearings. The last 80 m fade into haze instead of repeating tiles.
+ function render(w,H,pixels,fast=false){
+  const eye=groundSample9(g,pos.x,pos.z)+pos.lift
+  const a=pos.yaw*rad,si=Math.sin(a),co=Math.cos(a),f=w*.536,line=(.39+pos.tilt)*H
+  for(let col=0;col<w;col++){
+   const r=(col+.5-w*.5)/f,vx=si+r*co,vz=-co+r*si
+   const end=Math.min((edge-Math.sign(vx)*pos.x)/Math.abs(vx),(edge-Math.sign(vz)*pos.z)/Math.abs(vz))
+   const sun=Math.max(0,(-.836*vx+.549*vz)/Math.sqrt(1+r*r)),glare=sun**24
+   let ceiling=H,last=H,lastDepth=0,R=0,G=0,B=0
+   for(let d=1;d<end&&ceiling;d+=fast?Math.min(14,3+d*.045):Math.min(8,1.25+d*.025)){
+    const u=mid+(pos.x+d*vx)/step,v=mid+(pos.z+d*vz)/step
+    const i=cap(0,n-2,u|0),j=cap(0,n-2,v|0),tx=u-i,tz=v-j
+    const p=i+j*n,l=p*3,m=l+3*n
+    const q=(1-tx)*(1-tz),b=tx*(1-tz),c=(1-tx)*tz,e=tx*tz
+    const code=cover[p+Number(tx>.5)+n*Number(tz>.5)],water=code===80
+    const xx=pos.x+d*vx,zz=pos.z+d*vz
+    const tree=code===10,urban=code===50
+    let tint=0,crown=0
+    if(!water){
+     const v=noise(xx*.17,zz*.17),j=noise(xx*.045,zz*.045)
+     if(tree){
+      crown=4.7*(v-.55)+1.3*(j-.5)
+      tint=(v-.53)*72+(j-.5)*37
+     }else if(urban||code===40){
+      const u=(xx*.93+zz*.37)/(urban?16:38),z=(zz*.93-xx*.37)/(urban?14:22)
+      const ix=Math.floor(u),iz=Math.floor(z),block=hash(ix,iz)
+      const lanes=Math.min(u-ix,z-iz)
+      if(urban){
+       crown=lanes<.15?-2.8:(block-.42)*6
+       tint=lanes<.15?-38:(block-.5)*69+(z-iz<.3?-24:10)
+      }else tint=(block-.5)*64+(lanes<.05?-32:0)+5*Math.sin(z*84)
+     }else{
+      tint=(j-.5)*28+(v-.5)*26
+      if(code===60)crown=(v-.5)*3
+     }
+    }
+    const altitude=crown*Math.min(1,Math.max(0,(d-12)*.04))+q*h[p]+b*h[p+1]+c*h[p+n]+e*h[p+n+1]
+    const y=line+(eye-altitude)*f/d,stop=cap(0,H,Math.round(y))
+    const fog=Math.min(1,.018+.00054*d+.00000022*d*d+Math.max(0,1-(end-d)/80))
+    const red=(q*colors[l]+b*colors[l+3]+c*colors[m]+e*colors[m+3])*(1-fog)+fog*(196+25*glare)
+    const green=(q*colors[l+1]+b*colors[l+4]+c*colors[m+1]+e*colors[m+4])*(1-fog)+fog*(216+16*glare)
+    const blue=(q*colors[l+2]+b*colors[l+5]+c*colors[m+2]+e*colors[m+5])*(1-fog)+fog*225
+    while(ceiling>stop){
+     const row=--ceiling,k=cap(0,1,(row+.5-y)/Math.max(.001,last-y))
+     const depth=d+(lastDepth-d)*k,idx=4*(row*w+col)
+     const east=pos.x+vx*depth,south=pos.z+vz*depth
+     const grain=hash(Math.floor(east*2.3),Math.floor(south*2.3))-.5
+     const small=grain*(tree?49:22)
+     const wave=water?Math.sin(east*.43+south*1.6+2*grain)*Math.cos(east*.97-south*.26)+.24*Math.sin(depth*4.75+east+grain*2):0
+     const texture=water?wave*(9+glare*14)+glare*29+Math.min(46,d*.42):tint+small*Math.min(1,175/depth)
+     const detail=texture*(1-fog)*Math.min(1,520/depth)
+     pixels[idx]=red+k*(R-red)+detail;pixels[idx+1]=green+k*(G-green)+detail
+     pixels[idx+2]=blue+k*(B-blue)+detail;pixels[idx+3]=255
+    }
+    R=red;G=green;B=blue;last=y;lastDepth=d
+   }
+   while(ceiling){
+    const row=--ceiling,k=cap(0,1,(line-row)/(.54*H)),p=4*(row*w+col)
+    const cloud=k<=.03?0:Math.min(1,Math.max(0,(noise(3*vx/(k+.04),3*vz/(k+.04))+.44*noise(8*vx/(k+.04),8*vz/(k+.04))-.82)*2.3))*k
+    const shine=glare*Math.max(0,1-1.5*Math.abs(k-.19))+cloud*1.44
+    pixels[p]=201-136*k+shine*55;pixels[p+1]=219-83*k+shine*39;pixels[p+2]=227-32*k+shine*18;pixels[p+3]=255
+   }
+  }
+ }
+ return {pos,move,orient,advance,render,sample,top,bottom,limit,colors}
+}
+function openReliefX1(parent,g,title){
+ if(!parent.open||document.getElementById('kwX1'))return
+ const el=document.createElement('dialog'),q=k=>el.querySelector('#'+k)
+ const name=L6('자유 전망','Explore terrain','自由展望','自由探索')
+ const closeText=L6('닫기','Close','閉じる','关闭')
+ const hint=L6('풍경을 끌어 둘러보고 지도에서 위치를 고르세요.','Drag to look around. Tap the map to move.','ドラッグで見回し、地図をタップして移動。','拖动画面环视，点按地图移动。')
+ const design=L6('수목과 건물의 세부 표현은 가상 연출입니다.','Tree and building details are illustrative.','木々や建物の細部はイメージです。','树木与建筑细节为模拟效果。')
+ const note=L6('30 m 지표 자료로 만든 가상 전망입니다. 나무와 건물이 포함되며 실제 보행로나 길 안내가 아닙니다.','Simulated from a 30 m surface grid including trees and buildings. Not a walking route or navigation aid.','樹木や建物を含む30 m間隔の表層から描いた仮想展望です。実際の歩道や道案内ではありません。','虚拟景观基于包含树木和建筑的 30 米地表网格。非真实步道，请勿用于导航。')
+ el.id='kwX1';el.setAttribute('aria-label',name+' · '+title)
+ el.innerHTML='<style>'+
+ '#kwX1{position:fixed;inset:0;box-sizing:border-box;padding:clamp(12px,2.8vw,22px);border:1px solid #88aca4;border-radius:20px;background:#0a2629;color:#f6fcf9;width:min(96vw,850px);max-height:94vh;max-height:94dvh;overflow:auto;overscroll-behavior:contain;margin:auto;font:14px/1.4 system-ui;text-align:left;touch-action:pan-y pinch-zoom;z-index:20}'+
+ '#kwX1::backdrop{background:#021718d9}#kwX1 *{box-sizing:border-box}#kwX1 .headX{display:flex;align-items:center;gap:9px;margin-bottom:10px}#kwX1 .headX b{flex:1;font-size:17px;letter-spacing:-.02em}#kwX1 .headX small{display:block;font-size:10px;color:#c4ee9c;letter-spacing:.12em}'+
+ '#kwX1 button{position:static;min-width:0;width:auto;height:auto;min-height:44px;border:1px solid #53817d;border-radius:12px;margin:0;padding:6px 9px;color:#effbf7;background:#163e40;cursor:pointer;font:600 14px/1.3 system-ui;touch-action:manipulation;box-shadow:none;white-space:normal}#kwX1 button:active,#kwX1 button[aria-pressed=true]{background:#dafba8;color:#112e28}#kwX1 button:focus-visible{outline:3px solid #faf3ab}'+
+ '#kwX1 canvas{position:static;display:block;width:100%;height:auto;touch-action:none;pointer-events:auto;border-radius:12px;cursor:grab}#kwX1 .frameX{position:relative;overflow:hidden;border-radius:12px;background:#102831}'+
+ '#kwX1 #dirX{position:absolute;left:50%;top:7px;transform:translateX(-50%);background:#072625bc;color:#fff;border-radius:20px;padding:4px 11px;font:650 13px system-ui;white-space:nowrap;pointer-events:none}'+
+ '#kwX1 .footX,#kwX1 .padX{display:grid;gap:6px}#kwX1 .footX{grid-template-columns:minmax(86px,1fr) minmax(144px,1.28fr);align-items:center;max-width:400px;margin:auto;gap:12px}#kwX1 .padX{grid-template-columns:repeat(3,1fr)}#kwX1 .padX button{font-size:19px;padding:1px;touch-action:none;user-select:none;-webkit-touch-callout:none}'+
+ '#kwX1 .lineX{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#kwX1 .lineX button{flex:auto}#kwX1 #readX{color:#dffda9;margin:9px 0;text-align:center;font:600 14px/1.5 system-ui;font-variant-numeric:tabular-nums}#kwX1 p{color:#c0d6d4;font:13px/1.55 system-ui;text-align:left;margin:10px 0 0}#kwX1 a{color:#d4f3e4}'+
+ '@media(max-width:340px){#kwX1 .footX{gap:7px}#kwX1 .padX{gap:3px}#kwX1 button{padding:6px}#kwX1 .headX b{font-size:15px}}'+
+ '@media(min-width:600px) and (max-height:540px){#kwX1 .wideX{display:grid;grid-template-columns:1fr 210px;gap:12px}#kwX1 .footX{display:flex;flex-direction:column;gap:6px}#kwX1 #mapX{width:102px}#kwX1 .padX{width:100%}#kwX1 .padX button{min-height:38px}}'+
+ '</style><div class="headX"><b><small>PLOMUS　/　'+name+'</small>'+escape6(title)+'</b><button id="exitX" autofocus>'+closeText+' ×</button></div>'+
+ '<div class="wideX"><div><div class="frameX"><canvas id="viewX" width="736" height="384" aria-label="'+hint+'"></canvas><span id="dirX"></span></div>'+
+ '<div id="readX"></div><div class="lineX" id="liftX"></div><div class="lineX"><button id="highX">'+L6('높은 지점','High point','高い地点','高处')+'</button><button id="originX">'+L6('중심 복귀','Recenter','中心に戻る','回到中心')+'</button><button id="lowX">'+L6('낮은 지점','Low point','低い地点','低处')+'</button></div></div>'+
+ '<div class="footX"><canvas width="214" height="214" id="mapX" aria-label="'+L6('북쪽이 위인 위치 지도','North-up locator map','北が上の地図','上北方位图')+'"></canvas><div class="padX"></div></div></div>'+
+ '<p>'+hint+'　W A S D · Q E</p><p>'+note+' '+design+' <a target="_blank" rel="noopener noreferrer" href="./credits.txt">Copernicus DEM · ESA WorldCover 2021 ↗</a></p>'
+ document.body.appendChild(el)
+ const view=q('viewX'),map=q('mapX'),ctx=view.getContext('2d'),pen=map.getContext('2d')
+ if(!ctx||!pen){el.remove();return}
+ const world=reliefViewX1(g),p=world.pos,mini=document.createElement('canvas')
+ mini.width=mini.height=g.n
+ const m=mini.getContext('2d')
+ if(!m){el.remove();return}
+ const raster=m.createImageData(g.n,g.n)
+ for(let i=0;i<g.h.length;i++){
+  for(let k=0;k<3;k++)raster.data[4*i+k]=world.colors[i*3+k]
+  raster.data[i*4+3]=255
+ }
+ m.putImageData(raster,0,0)
+ const pad=el.querySelector('.padX'),moves=new Map(),keys=new Set(),buttons=[]
+ let raf=0,last=0,drag=null,disposed=false,buffer,detail=0,low=false
+ function paint(fast){
+  const w=fast?(low?230:368):736,h=fast?(low?120:192):384
+  if(w!==view.width||!buffer){view.width=w;view.height=h;buffer=ctx.createImageData(w,h)}
+  const start=performance.now()
+  world.render(w,h,buffer.data,fast)
+  ctx.putImageData(buffer,0,0)
+  if(fast&&performance.now()-start>28)low=true
+  const a=p.yaw*Math.PI/180,scale=214/(g.step*g.n),x=107+p.x*scale,y=107+p.z*scale
+  pen.drawImage(mini,0,0,214,214)
+  const edge=world.limit*scale
+  pen.strokeStyle='#ecf8d8bd';pen.lineWidth=2;pen.strokeRect(107-edge,107-edge,edge*2,edge*2)
+  pen.fillStyle='#071d22c0';pen.fillRect(91,0,32,24);pen.font='bold 19px system-ui';pen.fillStyle='white';pen.textAlign='center';pen.fillText('N',107,19)
+  pen.beginPath();pen.moveTo(x,y);pen.arc(x,y,38,a-Math.PI*.74,a-Math.PI*.26);pen.closePath()
+  pen.fillStyle='#fff4ab80';pen.fill();pen.strokeStyle='#fff7ac';pen.stroke()
+  pen.beginPath();pen.arc(x,y,6,0,Math.PI*2);pen.fillStyle='#edff9c';pen.fill();pen.strokeStyle='#0b302f';pen.lineWidth=3;pen.stroke()
+  const info=world.sample(),bearing=Math.round(p.yaw)%360
+  q('dirX').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8]+'　'+bearing+'°'
+  q('readX').textContent=L6('지표고','Surface','表層高','地表高')+' '+Math.round(info.elevation)+' m　·　'+L6('중심에서','From center','中心から','距中心')+' '+Math.round(info.offset)+' m'+(Math.max(Math.abs(p.x),Math.abs(p.z))>=world.limit?' · '+L6('경계','Edge','境界','边界'):'')
+  for(const [lift,b] of buttons)b.setAttribute('aria-pressed',String(lift===p.lift))
+ }
+ function frame(now){
+  raf=0
+  if(disposed||!el.open||document.hidden)return
+  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
+  if(!moves.size&&!keys.size&&!drag){paint(false);return}
+  const active=k=>keys.has(k)||[...moves.values()].includes(k)
+  const forward=Number(active('KeyW'))-Number(active('KeyS')),right=Number(active('KeyD'))-Number(active('KeyA'))
+  const turn=Number(active('KeyE'))-Number(active('KeyQ'))
+  const speed=dt*(p.lift===2?18:54)/Math.max(1,Math.hypot(forward,right))
+  world.orient(p.yaw+turn*72*dt,p.tilt)
+  world.advance(forward*speed,right*speed)
+  paint(true)
+  if(moves.size||keys.size)raf=requestAnimationFrame(frame)
+ }
+ function request(){
+  if(!raf&&!disposed){last=performance.now();raf=requestAnimationFrame(frame)}
+ }
+ function stop(){
+  drag=null;keys.clear();moves.clear()
+  if(raf)cancelAnimationFrame(raf)
+  raf=0
+  if(!disposed&&el.open&&!document.hidden)request()
+ }
+ function nudge(k){
+  if(k==='KeyQ'||k==='KeyE')world.orient(p.yaw+(k==='KeyQ'?-12:12),p.tilt)
+  else world.advance(k==='KeyW'?6:k==='KeyS'?-6:0,k==='KeyD'?6:k==='KeyA'?-6:0)
+  request()
+ }
+ for(const [k,t,word] of [
+  ['KeyQ','↶',L6('왼쪽 회전','Turn left','左を向く','左转')],['KeyW','↑',L6('앞으로','Forward','前進','前进')],['KeyE','↷',L6('오른쪽 회전','Turn right','右を向く','右转')],
+  ['KeyA','←',L6('왼쪽 이동','Move left','左へ','向左')],['KeyS','↓',L6('뒤로','Back','後退','后退')],['KeyD','→',L6('오른쪽 이동','Move right','右へ','向右')]]){
+  const b=document.createElement('button')
+  b.textContent=t;b.title=word;b.setAttribute('aria-label',word);pad.appendChild(b)
+  b.onpointerdown=e=>{
+   if(e.button!==0)return
+   b.setPointerCapture(e.pointerId);moves.set(e.pointerId,k);nudge(k)
+  }
+  b.onpointercancel=b.onpointerup=b.onlostpointercapture=e=>{if(moves.delete(e.pointerId))request()}
+  b.onclick=e=>{if(!e.detail)nudge(k)}
+ }
+ for(const lift of [2,32,140]){
+  const b=document.createElement('button')
+  b.textContent='+'+lift+' m';b.onclick=()=>{p.lift=lift;request()}
+  buttons.push([lift,b]);q('liftX').appendChild(b)
+ }
+ el.onkeydown=e=>{
+  if(!/^Key[WASDQE]$/.test(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
+  e.preventDefault();e.stopPropagation()
+  if(!keys.has(e.code)){keys.add(e.code);nudge(e.code)}
+ }
+ el.onkeyup=e=>{if(keys.delete(e.code)){e.stopPropagation();request()}}
+ view.onpointerdown=e=>{
+  if(drag||e.button!==0)return
+  const r=view.getBoundingClientRect()
+  view.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:p.yaw,tilt:p.tilt,w:Math.max(1,r.width),h:Math.max(1,r.height)}
+ }
+ view.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  world.orient(drag.yaw+86*(drag.x-e.clientX)/drag.w,drag.tilt+(e.clientY-drag.y)/drag.h);request()
+ }
+ view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;request()}}
+ map.onpointerdown=e=>{
+  if(e.isPrimary===false||e.button!==0)return
+  const r=map.getBoundingClientRect()
+  if(!r.width||!r.height)return
+  stop();world.move(((e.clientX-r.left)/r.width-.5)*g.n*g.step,((e.clientY-r.top)/r.height-.5)*g.n*g.step)
+ }
+ function jump(target){
+  stop();world.move(target.x,target.z)
+  world.orient(target.x||target.z?Math.atan2(-target.x,target.z)*180/Math.PI:0,0)
+ }
+ q('highX').onclick=()=>jump(world.top);q('lowX').onclick=()=>jump(world.bottom)
+ q('originX').onclick=()=>jump({x:0,z:0})
+ const close=()=>{if(el.open)el.close()}
+ q('exitX').onclick=close
+ const focusStop=e=>{if(!el.contains(e.relatedTarget))stop()}
+ el.onclose=()=>{
+  disposed=true;stop()
+  window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',stop)
+  parent.removeEventListener('close',close)
+  view.width=map.width=mini.width=0;buffer=null;el.remove()
+ }
+ window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop)
+ parent.addEventListener('close',close,{once:true});el.onfocusout=focusStop
+ el.showModal();paint(false)
+}
+
 let inspecting6=false,running6=false,last6=''
 function escape6(t){return String(t).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))}
 // W5. Compare the current, paused canvas with the existing credited field photograph.
@@ -368,7 +641,7 @@ function compareSceneW5(notes,photo,playing){
   dialog.showModal()
  }
 }
-function fieldPanel6(course,playing=false){
+function fieldPanel6(course,playing=false,explore=false){
  if(inspecting6||running6)return
  const el=document.createElement('dialog'),q=s=>el.querySelector(s),close=()=>el.close()
  el.className='field6'
@@ -392,7 +665,7 @@ function fieldPanel6(course,playing=false){
  q('#close6').onclick=close
  if(!playing)q('#run6').onclick=()=>{close();requestAnimationFrame(()=>bench6(course))}
  el.showModal()
- relief9(el,course,link)
+ relief9(el,course,link,explore)
 }
 // Only the interval between actual animation callbacks is reported as FPS.
 // A WebGL render call submits commands, it does not time GPU completion.
