@@ -216,13 +216,28 @@ function snap(){
  const p=D.places[i]
  render(clock,false,true,x,z,false)
  const c=document.createElement('canvas'),q=c.getContext('2d')
- c.width=720;c.height=540
- const w=Math.min(cv.width,cv.height*1.5),h=w/1.5
- const bg=q.createLinearGradient(0,0,0,480)
- grad.forEach((k,n)=>bg.addColorStop(n/2,k));q.fillStyle=bg;q.fillRect(0,0,720,540)
- if(skyLayer?._sky)q.drawImage(skyLayer._sky,0,0,720,480)
- q.filter=cv.style.filter||"none";q.drawImage(cv,(cv.width-w)/2,(cv.height-h)/2,w,h,0,0,720,480);q.filter="none";q.fillStyle='#fff9ee';q.fillRect(0,480,720,60)
- q.fillStyle='#143b49';q.font='bold 24px sans-serif';q.fillText(p.name,20,518,420);q.textAlign='right';q.font='bold 16px sans-serif';q.fillText('PLOMUS 3D  /  '+D.en,700,518)
+ // P3 framing. Preserve the viewfinder aspect ratio, including portrait shots.
+ // The complete souvenir still fits the old 720 × 540 pixel budget.
+ const aspect=cv.width/cv.height
+ const w=Math.max(1,Math.floor(Math.min(960,Math.sqrt(720*480*aspect))))
+ const h=Math.max(1,Math.floor(w/aspect))
+ const band=Math.min(44,Math.max(32,Math.round(w*.089)))
+ c.width=w;c.height=h+band
+ const bg=q.createLinearGradient(0,0,0,h)
+ q.filter=skyLayer?.style.filter||"none"
+ grad.forEach((k,n)=>bg.addColorStop(n*.33,k));q.fillStyle=bg;q.fillRect(0,0,w,h)
+ if(skyLayer?._sky){
+  const img=skyLayer._sky,H=h*1.18,W=H*img.width/img.height
+  const angle=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
+  const u=(w-W)*(.5+angle.y*.22),v=(h-H)*(.5-angle.x*1.6)
+  for(let xx=u%W-W;xx<w;xx+=W)for(let yy=v%H-H;yy<h;yy+=H)q.drawImage(img,xx,yy,W,H)
+ }
+ q.filter=cv.style.filter||"none";q.drawImage(cv,0,0,w,h)
+ q.filter="none";q.fillStyle='#fff9ee';q.fillRect(0,h,w,band)
+ q.fillStyle='#143b49';q.textBaseline='middle';q.font='bold '+Math.round(band*.5)+'px sans-serif'
+ q.fillText(p.name,12,h+band*.5,w*.56)
+ q.textAlign='right';q.font='bold '+Math.round(band*.35)+'px sans-serif'
+ q.fillText('PLOMUS 3D  /  '+D.en,w-12,h+band*.5,w*.34)
  const pic=c.toDataURL('image/jpeg',.85)
  sheet(L6("여행 퀴즈","Travel quiz","旅のクイズ","旅行问答"),'<p>'+p.fact+'</p><h3>'+p.question+'</h3>'+p.answers.map((s,n)=>button('q'+n,s,'answer')).join('')+'<p id="feedback" role="status"></p>',()=>menu())
  p.answers.forEach((a,n)=>bind('q'+n,()=>{
