@@ -86,36 +86,32 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 
 ## 지형 자료와 이용 조건
 
-삼각형 지형에 쓰는 높이값은 각 관광지 또는 인근 대표 지점을 중심으로 가로세로 약 8 km를 잘라 250 m 간격으로 다시 표본화한 근사 자료입니다. 33×33 격자의 위쪽이 북쪽, 왼쪽이 서쪽입니다. 가까운 서울 명소들은 같은 지역의 중심점을 공유하기도 합니다. 좌표는 지형 선택용으로 반올림했습니다.
+### PLOMUS Korea Walks Engine 2.0 · 지형 업데이트
 
-- 원자료는 Jonathan de Ferranti의 [Viewfinder Panoramas 3″ DEM](https://viewfinderpanoramas.org/dem3.html)입니다. 주로 2000년 우주왕복선 레이더 지형 관측(SRTM)에 기초하고 일부 누락 구역을 보완한 자료입니다.
-- 높이맵은 [Jaanga Terrain DE3](https://github.com/jaanga/terrain-de3-96-127)에서 제공하는 줌 7 타일입니다. [Jaanga Terrain](https://github.com/jaanga/terrain) 프로젝트의 저작권 고지는 아래와 같습니다.
-- 8비트로 변환된 지형을 해수면 및 한라산·지리산·설악산 등 국내 산의 높이 분포에 맞춰 회색값 3을 해수면, 한 단계당 약 20 m로 추정해 환산했습니다. 음수는 0으로 처리하고 격자점 사이를 이중선형으로 보간했습니다. 낮은 구릉, 좁은 봉우리, 해안 절벽은 실제보다 낮거나 평평할 수 있습니다. 거리나 높이를 정밀하게 측량하거나 길을 찾는 용도로 사용할 수 없습니다.
-- [원작자의 이용 조건](https://viewfinderpanoramas.org/index.html)에 따라 변환물에 출처와 링크를 표시합니다. 제한적 상업 이용이 허용되며 대규모 복제는 원작자에게 먼저 문의해야 합니다. 원본 DEM이나 타일을 통째로 재배포하지 않습니다. 게임 코드에 적용하는 라이선스와 별도로 원자료 조건을 지켜 주세요.
+현장 자료에서 회전 막대를 움직이면 지표의 높낮이와 숲, 물, 건물 분포를 확인할 수 있습니다. 초록은 수목과 초지, 청록은 수역, 회갈색은 건물 또는 나지를 나타냅니다. 표시 비율은 65×65 격자점 기준입니다.
 
-### Jaanga Terrain
+30 m 간격으로 1.92 km 사방을 추출해 원경에 적용했습니다. 산지·숲 코스 일부는 중심에서 뻗는 단면을 골라 경사를 줄이고 가상 보행에 반영합니다. 지표에는 수관과 건물이 포함됩니다. 게임의 거리, 고도, 교통수단은 연출이며 실제 길 안내나 출입 판단에 쓸 수 없습니다.
 
-Copyright © 2014 Jaanga authors
+PLOMUS Korea Walks · 지표 및 토지피복 자료 / Terrain & land cover
+게임용으로 영역을 잘라 재표본화했습니다. 지표고에는 나무와 건물이 포함됩니다. 실제 보행·항해에 사용할 수 없습니다.
+Extracted and resampled for visualisation. Surface heights include trees and buildings. Not for navigation.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the “Software”), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Copernicus DEM GLO-30 · 2021 AWS release
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200 · https://doi.org/10.5281/zenodo.7254221
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
 
-THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+No institutional endorsement is implied. Redistribution of the data, including modified forms, requires compliance with the respective licences. All subsequent users distributing or publicly communicating the DEM must retain its notices, disclaim liability, avoid implying endorsement and pass on these terms (Art. 6).
+재배포하는 경우 각 원본 이용조건과 위 출처·면책 문구를 유지하세요. 공인·후원을 암시하지 말고 후속 배포자에게도 같은 의무를 전하세요.
+
 
 ## 기기에서 성능 확인하기
+
+모바일 성능 검증 중입니다. 30~60 FPS와 초기 로딩 5초는 목표치입니다. 성능 기록의 complete는 모든 측정 구간에 유효한 프레임 표본이 있었다는 뜻입니다. 실제 기기와 네트워크 조건은 따로 기록해 주세요.
 
 코스의 현장 자료를 열고 10초 측정을 누르세요. 앞의 1초는 준비 시간이며 5초에 3인칭에서 1인칭으로 전환됩니다. 같은 코스와 화질에서 화면을 켜 둔 채 비교하세요. 다른 앱으로 전환하거나 화면 크기를 바꾸면 측정이 중단됩니다. 측정 중에는 내부 해상도를 유지합니다.
 
@@ -123,3 +119,20 @@ THE SOFTWARE.
 - 처리는 프레임을 만들고 그리기를 요청하는 데 쓴 시간의 중앙값입니다. WebGL의 GPU 완료 시간은 포함되지 않을 수 있습니다.
 - 그 외는 다음 콜백까지의 나머지 시간에 대한 중앙값입니다. 화면 동기화, 브라우저 스케줄링, GPU 대기 등 여러 요인이 포함됩니다.
 - 간격이 지나치게 불규칙하거나 표본이 적으면 경고를 표시하고 측정 결과로 화질을 낮추지 않습니다. 기록을 외부로 전송하지 않습니다.
+
+## 지형에 맞춘 움직임과 경관
+
+오르내리는 길에 맞춰 보폭, 몸의 기울기, 발목 각도와 뒤꿈치의 높이를 바꿉니다. WebGL 2에서는 옷과 배낭의 작은 부속, 수관 사이로 갈라지는 나뭇가지를 더합니다.
+
+## 여행 여권과 가상 체험
+
+- 일반 산책을 시작하고 길가에 나타나는 붉은 꽃 도장에 다가가세요. 한 지역에서 처음으로 꽃 도장을 받으면 전국 여행 여권의 지역 먹거리 도감이 열립니다. 도감은 게임 속 수집 보상입니다.
+- 여권에서 전국 여행 여권을 열고 기록을 가져갈지 선택합니다. 체크한 경우에만 다음 지역 주소의 #walks8= 뒤에 60개 코스의 촬영과 도장 여부를 30자리 16진수로 담습니다. 목적지에서 불러오기를 눌러 기존 기록에 합치세요. 공유한 링크를 가진 사람은 이 표시를 읽을 수 있습니다. 실제 사진과 별점은 원래 기기와 사이트에 남습니다.
+- 시작 화면의 현장 자료에서 계절과 하늘, 빛을 조합해 보세요. 자전거와 케이블카, 일부 수변 코스의 유람선은 18초 동안 시점을 움직이는 가상 연출입니다. 해당 장소에서 이용 가능한 실제 교통편을 의미하지 않습니다.
+- 구형 기기의 CPU 모드는 색 보정을 사용합니다. 입자와 지나가는 여행객 등은 WebGL 환경과 화질에 따라 달라집니다. 산책 원경의 지표 표본 간격은 30m입니다. 정밀 측량도 또는 길 안내용 지도가 아닙니다.
+
+### 모바일 검증
+
+현장 자료에서 단일 10초, 연속 3회 또는 30분 측정을 선택하세요. 첫 1초를 제외한 후 3인칭과 1인칭을 반복합니다. 측정 중에는 화면을 유지합니다. 다른 앱으로 전환하거나 화면 크기가 달라지면 중단합니다. 결과 저장을 누르면 구간별 FPS, P95 간격, CPU 처리 시간, 플랫폼 분류 및 해상도가 담긴 JSON 파일이 기기에 저장됩니다. 파일을 자동으로 전송하지 않습니다. 플랫폼 분류는 브라우저 정보에 따른 추정입니다. 유효 구간은 측정 간격을 확인하는 기준이며 30FPS를 보장하지 않습니다.
+
+개발자는 [Three.js 인스턴스 처리](https://threejs.org/docs/pages/InstancedMesh.html)와 [WebGL 복구 이벤트](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/webglcontextrestored_event)를 참고하세요. 그림자를 갱신할 때는 원래의 전체 정적 물체를 복원하고 일반 프레임에서는 시야 밖의 물체와 아주 작은 물체를 제외합니다.

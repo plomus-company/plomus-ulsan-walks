@@ -14,31 +14,26 @@
 
 ## 지형 자료와 이용 조건
 
-삼각형 지형에 쓰는 높이값은 각 관광지 또는 인근 대표 지점을 중심으로 가로세로 약 8 km를 잘라 250 m 간격으로 다시 표본화한 근사 자료입니다. 33×33 격자의 위쪽이 북쪽, 왼쪽이 서쪽입니다. 가까운 서울 명소들은 같은 지역의 중심점을 공유하기도 합니다. 좌표는 지형 선택용으로 반올림했습니다.
+### PLOMUS Korea Walks Engine 2.0 · 지형 업데이트
 
-- 원자료는 Jonathan de Ferranti의 [Viewfinder Panoramas 3″ DEM](https://viewfinderpanoramas.org/dem3.html)입니다. 주로 2000년 우주왕복선 레이더 지형 관측(SRTM)에 기초하고 일부 누락 구역을 보완한 자료입니다.
-- 높이맵은 [Jaanga Terrain DE3](https://github.com/jaanga/terrain-de3-96-127)에서 제공하는 줌 7 타일입니다. [Jaanga Terrain](https://github.com/jaanga/terrain) 프로젝트의 저작권 고지는 아래와 같습니다.
-- 8비트로 변환된 지형을 해수면 및 한라산·지리산·설악산 등 국내 산의 높이 분포에 맞춰 회색값 3을 해수면, 한 단계당 약 20 m로 추정해 환산했습니다. 음수는 0으로 처리하고 격자점 사이를 이중선형으로 보간했습니다. 낮은 구릉, 좁은 봉우리, 해안 절벽은 실제보다 낮거나 평평할 수 있습니다. 거리나 높이를 정밀하게 측량하거나 길을 찾는 용도로 사용할 수 없습니다.
-- [원작자의 이용 조건](https://viewfinderpanoramas.org/index.html)에 따라 변환물에 출처와 링크를 표시합니다. 제한적 상업 이용이 허용되며 대규모 복제는 원작자에게 먼저 문의해야 합니다. 원본 DEM이나 타일을 통째로 재배포하지 않습니다. 게임 코드에 적용하는 라이선스와 별도로 원자료 조건을 지켜 주세요.
+현장 자료에서 회전 막대를 움직이면 지표의 높낮이와 숲, 물, 건물 분포를 확인할 수 있습니다. 초록은 수목과 초지, 청록은 수역, 회갈색은 건물 또는 나지를 나타냅니다. 표시 비율은 65×65 격자점 기준입니다.
 
-### Jaanga Terrain
+30 m 간격으로 1.92 km 사방을 추출해 원경에 적용했습니다. 산지·숲 코스 일부는 중심에서 뻗는 단면을 골라 경사를 줄이고 가상 보행에 반영합니다. 지표에는 수관과 건물이 포함됩니다. 게임의 거리, 고도, 교통수단은 연출이며 실제 길 안내나 출입 판단에 쓸 수 없습니다.
 
-Copyright © 2014 Jaanga authors
+PLOMUS Korea Walks · 지표 및 토지피복 자료 / Terrain & land cover
+게임용으로 영역을 잘라 재표본화했습니다. 지표고에는 나무와 건물이 포함됩니다. 실제 보행·항해에 사용할 수 없습니다.
+Extracted and resampled for visualisation. Surface heights include trees and buildings. Not for navigation.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the “Software”), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Copernicus DEM GLO-30 · 2021 AWS release
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200 · https://doi.org/10.5281/zenodo.7254221
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
 
-THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+No institutional endorsement is implied. Redistribution of the data, including modified forms, requires compliance with the respective licences. All subsequent users distributing or publicly communicating the DEM must retain its notices, disclaim liability, avoid implying endorsement and pass on these terms (Art. 6).
+재배포하는 경우 각 원본 이용조건과 위 출처·면책 문구를 유지하세요. 공인·후원을 암시하지 말고 후속 배포자에게도 같은 의무를 전하세요.
+
+
