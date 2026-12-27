@@ -4,6 +4,7 @@ let li=0
 function selectLocale8(k,save){
  if(!langChoice8.includes(k))k='ko'
  li=langChoice8.indexOf(k)
+ if(save)updateLanguage30(k)
  if(save)try{localStorage.setItem(localeKey8,k)}catch{}
  if(document.documentElement)document.documentElement.lang=k
  D.name=regionText8[D.slug][li]
@@ -22,7 +23,7 @@ function languageMenu8(){
 let preferred8
 try{preferred8=localStorage.getItem(localeKey8)}catch{}
 const browser8=(navigator.language||'ko').split('-')[0]
-selectLocale8(preferred8||(browser8==='zh'?'zh-Hans':browser8),false)
+selectLocale8(entry30.lang||(langChoice8.includes(preferred8)?preferred8:browser8==='zh'?'zh-Hans':langChoice8.includes(browser8)?browser8:'en'),false)
 const $=s=>document.querySelector(s),ui=$('#ui'),key='walk:'+D.slug+':1'
 let i=0,mode='menu',taken=[],x=0,z=44,go=false,keys={},hold=0,phase=0,pics={},saved=true,stars=0,moving=false,dirty=true,prevT=0,lastDraw=0,miss=false
 try{
@@ -87,7 +88,7 @@ function menu(idx=i){
  D.places.forEach((p,n)=>{const b=$('#course'+n);b.style.setProperty?.('--photo','url(./'+cover6(n)+')');b.setAttribute?.('aria-pressed',String(i===n));bind('course'+n,()=>menu(n))});bind('play',play);bind('album',album);bind('regions',directory);bind('field6',()=>fieldPanel6(i));qualityControl($('#quality5'),li);$('#lang8').onchange=e=>selectLocale8(e.target.value,true)
 }
 function directory(){
- sheet(L6("전국 여행","Korea","全国","全国"),seals8.link()+L6("<p>지역마다 다른 코스가 열려요. 여권은 각 사이트의 이 브라우저에 저장됩니다.</p><div class=\"links\">","<p>Explore local trails. Each site keeps its own passport in this browser.</p><div class=\"links\">","<p>地域ごとのコースを巡ろう。旅券はこのブラウザの各サイトに保存されます。</p><div class=\"links\">","<p>探索各地路线。各站点的护照保存在此浏览器中。</p><div class=\"links\">")+destinations.map(o=>o.slug===D.slug?'<b>'+o.name+'</b>':'<a href="'+o.url+'">'+o.name+'</a>').join('')+L6("</div><p>명소와 이동 경로를 게임용으로 재구성했습니다.</p><details><summary>관광 자료</summary>","</div><p>Landmarks and paths are adapted for play.</p><details><summary>Travel sources</summary>","</div><p>名所や道順はゲーム用に再構成しています。</p><details><summary>観光資料</summary>","</div><p>景点与路线已为游戏重新设计。</p><details><summary>旅游资料</summary>")+D.sources.map((url,n)=>'<a href="'+encodeURI(url)+L6("\" target=\"_blank\" rel=\"noopener noreferrer\">자료 ","\" target=\"_blank\" rel=\"noopener noreferrer\">Source ","\" target=\"_blank\" rel=\"noopener noreferrer\">資料 ","\" target=\"_blank\" rel=\"noopener noreferrer\">来源 ")+(n+1)+'</a> ').join('')+'</details>',()=>menu())
+ sheet(L6("전국 여행","Korea","全国","全国"),seals8.link()+L6("<p>지역마다 다른 코스가 열려요. 여권은 각 사이트의 이 브라우저에 저장됩니다.</p><div class=\"links\">","<p>Explore local trails. Each site keeps its own passport in this browser.</p><div class=\"links\">","<p>地域ごとのコースを巡ろう。旅券はこのブラウザの各サイトに保存されます。</p><div class=\"links\">","<p>探索各地路线。各站点的护照保存在此浏览器中。</p><div class=\"links\">")+destinations.map(o=>o.slug===D.slug?'<b>'+o.name+'</b>':'<a href="'+onward30(o.url)+'">'+o.name+'</a>').join('')+L6("</div><p>명소와 이동 경로를 게임용으로 재구성했습니다.</p><details><summary>관광 자료</summary>","</div><p>Landmarks and paths are adapted for play.</p><details><summary>Travel sources</summary>","</div><p>名所や道順はゲーム用に再構成しています。</p><details><summary>観光資料</summary>","</div><p>景点与路线已为游戏重新设计。</p><details><summary>旅游资料</summary>")+D.sources.map((url,n)=>'<a href="'+encodeURI(url)+L6("\" target=\"_blank\" rel=\"noopener noreferrer\">자료 ","\" target=\"_blank\" rel=\"noopener noreferrer\">Source ","\" target=\"_blank\" rel=\"noopener noreferrer\">資料 ","\" target=\"_blank\" rel=\"noopener noreferrer\">来源 ")+(n+1)+'</a> ').join('')+'</details>',()=>menu())
  bind('seals8',seals8.open)
 }
 function download(n){const a=document.createElement('a');a.href=pics[n].pic;a.download=D.slug+'-'+(n+1)+'.jpg';a.click()}
@@ -364,12 +365,12 @@ const seals8=(()=>{
   }
   x+='</details><label><input id="carry8" type="checkbox">'+L6('다음 지역으로 기록 가져가기','Carry progress to the next region','次の地域に記録を持っていく','携带记录前往下一地区')+'</label><p>'+L6('선택하면 아래 링크에 코스별 촬영·도장 여부만 담깁니다. 사진과 점수는 이 기기에 남아요. 각 지역에서 불러오기를 눌러 합치세요.','Adds photo and seal checkmarks to the links below. Photos and scores stay here. Import at each stop to merge.','下のリンクに各コースの撮影と印の有無だけを追加します。写真と点数は送信しません。移動後に読み込んでください。','下方链接仅附带各路线的拍照和印章标记，不含照片和分数。请在下一地区导入合并。')+'</p><div class="other8">'
   regions.forEach((r,j)=>{
-   if(j!==here)x+='<a id="next8-'+j+'" rel="noreferrer" href="'+r[4]+'/">'+title(j)+'<small>✓ '+subtotal(j,1)+'　✿ '+subtotal(j,2)+' / '+width(j)+'</small></a>'
+   if(j!==here)x+='<a id="next8-'+j+'" rel="noreferrer" href="'+onward30(r[4])+'">'+title(j)+'<small>✓ '+subtotal(j,1)+'　✿ '+subtotal(j,2)+' / '+width(j)+'</small></a>'
   })
   panel(x+'</div>'+pantry8()+'</div>')
   for(let n=0;n<width(here);n++)bind('leg8-'+n,()=>{menu(n);play()})
   $('#carry8').onchange=e=>regions.forEach((r,j)=>{
-   if(j!==here)$('#next8-'+j).href=r[4]+'/'+(e.target.checked?'#walks8='+encode():'')
+   if(j!==here)$('#next8-'+j).href=onward30(r[4])+(e.target.checked?'#walks8='+encode():'')
   })
  }
  function receive(){
@@ -388,3 +389,4 @@ const seals8=(()=>{
 readSurfaces();menu(0);menuReady21();requestAnimationFrame(loop)
 
 seals8.receive()
+openWalk30()

@@ -6,6 +6,47 @@ const capital6=false
 const L6=(ko,en,ja,zh)=>[ko,en,ja,zh][li]
 const cover6=n=>photos6[n]?.file||('scenery-'+n+'.webp')
 // Shared 30 m DSM and land cover sampler. North is -Z. Heights in metres.
+// URL navigation never writes to the passport or starts a performance test.
+function arrival30(search,hash,limit){
+ const empty={lang:null,walk:-1,notes:false}
+ try{
+  const query=new URLSearchParams(search)
+  const one=k=>query.getAll(k).length===1?query.get(k):''
+  const code=one('lang')
+  if(['ko','en','ja','zh-Hans'].includes(code))empty.lang=code
+  const walk=one('walk')
+  if(!hash&&/^[1-9][0-9]?$/.test(walk)&&Number(walk)<=limit){
+   empty.walk=Number(walk)-1
+   empty.notes=one('mode')==='notes'
+  }
+ }catch{}
+ return empty
+}
+const entry30=typeof location==='undefined'?arrival30('','',0):arrival30(location.search,location.hash,capital6?12:3)
+function updateLanguage30(code){
+ try{
+  const url=new URL(window.location.href)
+  if(url.searchParams.has('lang')){
+   url.searchParams.set('lang',code)
+   window.history.replaceState(null,'',url.pathname+url.search+url.hash)
+  }
+ }catch{}
+}
+function onward30(url){
+ return url.replace(/\/$/,'')+'/?lang='+['ko','en','ja','zh-Hans'][li]
+}
+function openWalk30(){
+ const n=entry30.walk
+ if(n<0)return
+ if(capital6){
+  if(entry30.notes){home(Math.floor(n/3));fieldPanel6(n)}
+  else start(n)
+ }else{
+  menu(n)
+  if(entry30.notes)fieldPanel6(n)
+  else play()
+ }
+}
 function groundSample9(g,x,z){
  const last=g.n-1,u=Math.min(last,Math.max(0,last*.5+x/g.step)),v=Math.min(last,Math.max(0,last*.5+z/g.step))
  const i=Math.min(last-1,u|0),j=Math.min(last-1,v|0),a=u-i,b=v-j,p=i+j*g.n,h=g.h
@@ -201,7 +242,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={build:'KW2.4-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+   report8={build:'KW3.0-RC1',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
@@ -493,6 +534,12 @@ function setup8(el,playing,course){
  el.querySelector('.air8').insertAdjacentHTML('afterend','<p>'+L6('빛에서 ‘하루 여행’을 선택하면 걸음에 따라 아침에서 밤으로 바뀝니다. 길에 표시된 화살표를 따라 옆으로 걸으면 전망 데크에 도착합니다.','Choose Day cycle under Light to walk from dawn to night. Follow the arrow sideways to the lookout.','光の「一日の旅」で歩くにつれて朝から夜へ。矢印に沿って横に進むと展望台です。','选择光线中的“一日游”，沿途从清晨走到夜晚。按箭头横向走向观景台。')+'</p>')
  el.querySelector('.air8').insertAdjacentHTML('afterend',journal24(course))
  if(playing)return
+ el.querySelector('.air8').insertAdjacentHTML('beforebegin','<div class="runs8"><button id="start30">'+L6('이 코스 걷기','Walk this route','このコースを歩く','漫步此路线')+'</button></div>')
+ q('start30').onclick=()=>{
+  el.close()
+  if(capital6)start(course)
+  else{menu(course);play()}
+ }
  const hydro=!capital6&&(['island','beach','river'].includes(D.places[course].theme)||['lake','ship','reeds','pavilion'].includes(D.places[course].model))
  const rides=[L6('자전거','Bike','自転車','自行车'),L6('케이블카','Cable car','ロープウェイ','缆车')]
  if(hydro)rides.push(L6('유람선','Boat','遊覧船','游船'))
