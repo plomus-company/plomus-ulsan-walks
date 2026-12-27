@@ -19,11 +19,17 @@ self.addEventListener('fetch',event=>{
  const key=url.href===root?paths[0]:url.href
  if(!paths.includes(key))return
  event.respondWith((async()=>{
-  const cache=await caches.open(version)
-  const cached=await cache.match(key)
-  if(cached)return cached
+  // A cache miss or storage failure must never discard a working network response.
+  let cache
+  try{
+   cache=await caches.open(version)
+   const cached=await cache.match(key)
+   if(cached)return cached
+  }catch{}
   const res=await fetch(new Request(key))
-  if(res.ok)await cache.put(key,res.clone())
+  if(cache&&res.ok){
+   try{await cache.put(key,res.clone())}catch{}
+  }
   return res
  })())
 })

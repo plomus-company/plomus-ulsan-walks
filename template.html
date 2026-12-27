@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}body{margin:0;color:white;font-family:system-ui,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;user-select:none;overflow:hidden}canvas,#ui,#pop{position:fixed;inset:0;width:100%;height:100%}
-#ui{padding:max(env(safe-area-inset-top),4vh) max(5vw,env(safe-area-inset-left)) max(env(safe-area-inset-bottom),5vh) max(5vw,env(safe-area-inset-right));display:flex;flex-direction:column;justify-content:space-between;touch-action:none;background:linear-gradient(0deg,#02192eb0,transparent 36%,transparent 73%,#03264258)}
+#ui{padding:max(env(safe-area-inset-top),4vh) max(5vw,env(safe-area-inset-right)) max(env(safe-area-inset-bottom),5vh) max(5vw,env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:space-between;touch-action:none;background:linear-gradient(0deg,#02192eb0,transparent 36%,transparent 73%,#03264258)}
 #ui.menu{background:linear-gradient(90deg,#031e4178,transparent 75%),linear-gradient(0deg,#051121af,transparent 31%,transparent 82%,#122f4845)}
 header,nav,footer,.rail,.head,.ctrl,.entry,.brand{display:flex;align-items:center;gap:12px}
 header,.head{justify-content:space-between}.brand{font:bold 16px system-ui;letter-spacing:.14em;gap:7px}.brand span{color:#ffda65;font-size:28px}
@@ -20,7 +20,7 @@ button.gold{background:#ffcf54;color:#122f3e;padding:14px 6vw;font-size:19px;bor
 section{width:min(100%,448px);padding:24px;background:#fffaf0;color:#153441;border-radius:22px;max-height:90dvh;overflow:auto;touch-action:pan-y}
 h2,h3{margin:0;letter-spacing:-.04em}h2{font-size:25px}h3{font-size:18px;line-height:1.48;margin:12px 0}section p{color:#365062}section button{background:#e5eeea;padding:10px 15px}section .gold,.answer{width:100%;margin-top:9px;border-radius:14px}section .gold{padding:12px}.entry{padding:13px 0;border-bottom:1px solid #d5dadd}.entry div{flex:1}.entry img,.entry i{width:66px;height:55px;object-fit:cover;border-radius:10px}.entry i{background:#cde4de;display:grid;place-items:center}.entry small{font-size:13px;color:#99522b}.links{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.links>*{display:grid;place-items:center;color:#093c3b;background:#e6eee7;padding:10px;border-radius:10px}.links b{background:#ffd066}summary{cursor:pointer}details a{display:inline-block;color:white;margin:4px}.photo{width:100%;max-height:32dvh;object-fit:contain;border-radius:14px;margin-top:14px}
 @media(max-width:760px) and (orientation:portrait){article{top:17%}h1{font-size:13vw}.menu footer{flex-direction:column}.rail{gap:6px}.rail button{padding:12px 8px;font-size:15px;word-break:normal}.rail small{font-size:13px}button.gold{min-height:50px;padding:10px 26px}.brand{font-size:13px;letter-spacing:.08em}header button{padding:9px 12px;min-height:40px;font-size:14px}nav,header{gap:5px}article small{font-size:12px}section{padding:17px}#ui.menu{background:linear-gradient(#0a2c49a1,transparent 54%,#12203c99)}.rail{width:100%}.ctrl button{padding:10px}.progress{padding:10px 13px}}
-@media(max-height:550px){#ui{padding-top:3vh;padding-bottom:4vh}article{top:22%}h1{font-size:9vh;margin:5px 0}article p,button,.rail button,button.gold{font-size:14px}.rail button,.ctrl button,button.gold{padding:9px 11px;min-height:42px;border-radius:13px}.rail small{margin-bottom:2px}header button{min-height:35px;padding:8px 12px}.walk footer{gap:5px}.progress,#message{padding:7px 12px}.rail,footer,nav{gap:5px}article small{font-size:12px}}
+@media(max-height:550px){#ui{padding-top:max(3vh,env(safe-area-inset-top));padding-bottom:max(4vh,env(safe-area-inset-bottom))}article{top:22%}h1{font-size:9vh;margin:5px 0}article p,button,.rail button,button.gold{font-size:14px}.rail button,.ctrl button,button.gold{padding:9px 11px;min-height:42px;border-radius:13px}.rail small{margin-bottom:2px}header button{min-height:35px;padding:8px 12px}.walk footer{gap:5px}.progress,#message{padding:7px 12px}.rail,footer,nav{gap:5px}article small{font-size:12px}}
 #vista{position:fixed;inset:0 0 auto;height:100%;background-size:cover;background-position:center;pointer-events:none;mask-image:linear-gradient(#000 0 72%,transparent 100%)}
 body:has(.walk) canvas{filter:saturate(.87) contrast(1.05)}
 #ui.menu{background:linear-gradient(90deg,rgba(0,13,23,.68),rgba(0,12,18,.08) 69%),linear-gradient(0deg,#031017ed,transparent 40%,transparent 77%,#02162387);isolation:isolate}
@@ -137,7 +137,7 @@ progress::-webkit-progress-bar{background:transparent}progress::-webkit-progress
 @media(max-width:500px){.walk .modeBar{gap:5px}.walk .modeBar button{min-height:42px;height:42px;padding:0 10px;font-size:14px}.walk #lens,.walk #home{min-width:42px}
 #ui.walk .progress{padding:9px 12px;max-width:46vw}.walk .progress strong{font-size:16px}
 .menu .brand{gap:5px}.menu nav button{padding:8px 11px}.menu nav{gap:5px}
-#ui.menu{padding-left:4vw;padding-right:4vw}.menu h1{margin:8px 0}.menu article p{font-size:16px}
+#ui.menu{padding-left:max(4vw,env(safe-area-inset-left));padding-right:max(4vw,env(safe-area-inset-right))}.menu h1{margin:8px 0}.menu article p{font-size:16px}
 }
 @media(max-width:370px){.menu nav svg,.caption4 i{display:none}.caption4{font-size:12px}.walk .modeBar button{min-width:38px;padding:0 7px}.walk .progress strong{font-size:15px}.walk .modeBar{gap:3px}.rail button,.rail .selected{padding:10px 6px;min-height:100px}.rail small{gap:3px}}
 @media(max-height:660px){.caption4{margin-top:10px;padding-top:8px}.rail button,.rail .selected{min-height:84px}.menu footer{gap:8px}#cue{font-size:12px;top:26%;bottom:auto}}
@@ -229,4 +229,12 @@ html:not(:lang(ko)) #cue{white-space:normal}
 @media(max-height:640px){#ui.menu .caption4{display:none}#ui.menu article p{margin:4px 0}#ui.menu article{top:17.5%}}
 @media(max-height:550px) and (orientation:landscape){#ui.menu article{top:23%}#ui.menu article p{display:none}#ui.menu h1{font-size:8vh}.menu article small{font-size:12px}}
 .meter6{max-width:94vw}.meter6 span{overflow:hidden;text-overflow:ellipsis}.field6 .air8 select{font-size:16px}
+
+/* Walks responsive input */
+#ui.menu{touch-action:manipulation}
+#ui:has(#pop){touch-action:manipulation}
+#ui #pop,#ui #pop section{touch-action:pan-y pinch-zoom}
+#ui #stick,#ui .ctrl button{touch-action:none}
+dialog.field6,dialog.field6 *{touch-action:pan-y pinch-zoom}
+dialog.field6 select,dialog.field6 button{touch-action:manipulation}
 </style><body><div id="vista" aria-hidden="true"></div><canvas></canvas><main id="ui"></main><script>/*GAME*/</script></body></html>

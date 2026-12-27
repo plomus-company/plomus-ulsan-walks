@@ -265,6 +265,9 @@ function tick(dt,t){if(lost8||inspecting6||running6)return;
 }
 function loop(t){let dt=Math.max(0,Math.min(.18,(t-prevT)/1000));prevT=t;if(!document.hidden)tick(dt,t);requestAnimationFrame(loop)}
 window.onkeydown=e=>{if(lost8||inspecting6||running6)return;
+ // Leave navigation, text input and native controls to the browser.
+ if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.target?.isContentEditable||['SELECT','INPUT','TEXTAREA','OPTION'].includes(e.target?.tagName))return
+ if(e.target?.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return
  if(lensOpen&&$('#pop')){if(e.code==='Escape')$('#pop').remove();return}
  if(lensOpen){if(e.code==='Escape')toggleLens();else if(e.code==='Space'&&e.target?.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)postcard()}else keys[e.code]=true;return}
  if(e.code==='Escape'){if($('#close'))$('#close').click();else menu();return}
