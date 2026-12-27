@@ -49,7 +49,15 @@ function raster(a,b,c,color,w,h,texture){
     continue
    }
    const zTex=1/d,u0=((u*ua+q*ub+uc)*zTex+8388608)&mask,v0=((u*va+q*vb+vc)*zTex+8388608)&mask
-   const f=(buf[v0*sz+u0]*3+118)>>2
+   let luma=buf[v0*sz+u0]
+   // Bilinear filtering for the closest surfaces. Leave Eco on a single fetch.
+   if(budget.tier&&d>.105){
+    const U=(u*ua+q*ub+uc)*zTex,V=(u*va+q*vb+vc)*zTex
+    const fx=U-Math.floor(U),fy=V-Math.floor(V),u1=(u0+1)&mask,v1=(v0+1)&mask
+    const low=buf[v1*sz+u0]
+    luma=(luma+(buf[v0*sz+u1]-luma)*fx)*(1-fy)+(low+(buf[v1*sz+u1]-low)*fx)*fy
+   }
+   const f=(luma*3+118)>>2
    pixels[k]=0xff000000|Math.min(255,red*f>>7)|(Math.min(255,green*f>>7)<<8)|(Math.min(255,blue*f>>7)<<16)
   }
  }
@@ -63,6 +71,9 @@ const channel7=c=>transfer7[Math.min(8192,Math.max(0,Math.round(8192*c)))]
 function painter(){
  const w=cv.width,h=cv.height,pv=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),world=new T.Matrix4(),m=new T.Matrix4(),col=new T.Color(),pt=new T.Vector4(),normal=v(0,0,0),sun=v(-.6,.76,-.23),fog=sc.fog.color
  if(!frame||frame.width!==w||frame.height!==h){frame=ctx.createImageData(w,h);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(w*h)}
+ const key=sc.userData.air8?.sun
+ if(key)sun.subVectors(key.position,key.target.position).normalize()
+ const density=sc.fog.density||.008
  pixels.fill(0);depth.fill(0);sc.updateMatrixWorld()
  const frustum=new T.Frustum().setFromProjectionMatrix(pv),bound=new T.Sphere(),tint=new T.Color()
  const clip=(p,q)=>{
@@ -104,7 +115,8 @@ function painter(){
  if(rgb)tint.fromBufferAttribute(rgb,id);else tint.copy(col)
  if(!obj.material.isMeshBasicMaterial){const warmth=Math.max(0,dot)
   tint.r*=.96+.13*warmth;tint.b*=1.08-.14*warmth}
- tint.multiplyScalar(light).lerp(fog,Math.min(.83,z*z*.000056))
+ const mist=z*z*density*density
+ tint.multiplyScalar(light).lerp(fog,Math.min(.94,mist/(1+.65*mist)))
  const color=0xff000000|(channel7(tint.b)<<16)|(channel7(tint.g)<<8)|channel7(tint.r)
  if(!cut)raster(a,b,c,color,w,h,activeTexture)
  else{

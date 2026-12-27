@@ -96,7 +96,7 @@ function riverSurface(){
   value.lerp(shine,stripe*ripple*ripple*(dusk?.62:night?.22:.18))
   color.setXYZ(k,value.r,value.g,value.b)
  }
- if(gl){lake.material.roughness=.29;lake.material.metalness=.13;sc.userData.water8=lake.material}
+ if(gl){lake.material.userData.water221=true;lake.material.roughness=.29;lake.material.metalness=.13;sc.userData.water8=lake.material}
  // Short, foreshortened highlights break up the reflections on the water.
  const P=[],C=[],I=[],tint=new T.Color()
  for(let j=0;j<(gl?134:47);j++){
@@ -521,8 +521,57 @@ function bakeHorizon(){
  skyLayer.style.backgroundImage='url('+c.toDataURL('image/jpeg',.88)+')'
  skyLayer._sky=c
 }
+// Approximate skylight blocked by nearby structures. Bake only at scene creation,
+// before indexing immutable instance colours. Each cell covers 0.5 m of the walk.
+function daylight221(groups){
+ const N=192,tops=new Float32Array(N*N).fill(-100),tint=new T.Color()
+ for(const {lit,arr} of groups.values())if(!lit){
+  for(const [tr] of arr){
+   const a=tr.elements,rx=Math.abs(a[0])+Math.abs(a[4])+Math.abs(a[8]),
+   ry=Math.abs(a[1])+Math.abs(a[5])+Math.abs(a[9]),rz=Math.abs(a[2])+Math.abs(a[6])+Math.abs(a[10])
+   if(ry<.34||rx*rz<.09||rx>26||rz>26)continue
+   const x=N/2+2*a[12],z=48+2*a[14],top=a[13]+.50*ry
+   const x0=Math.max(0,Math.round(x-rx)),x1=Math.min(N-1,Math.round(x+rx))
+   const z0=Math.max(0,Math.round(z-rz)),z1=Math.min(N-1,Math.round(z+rz))
+   for(let v=z0;v<=z1;v++)for(let u=x0;u<=x1;u++){
+    const j=v*N+u;if(top>tops[j])tops[j]=top
+   }
+  }
+ }
+ function amount(x,y,z){
+  x=Math.round(x*2)+N/2;z=Math.round(z*2)+48
+  if(x<5||z<5||x>=N-5||z>=N-5)return 0
+  const i=z*N+x
+  let sky=0
+  for(let k=0;k<8;k++){
+   const step=k===0?1:k===1?-1:k===2?N:k===3?-N:k===4?N+1:k===5?N-1:k===6?1-N:-1-N
+   const rise=Math.max(0,tops[i+step*2]-y-.18,(tops[i+step*5]-y-.18)*.45)
+   sky+=rise/(rise+1.35)
+  }
+  return .061*sky
+ }
+ for(const mesh of sc.children){
+  if(mesh.userData.surface===undefined||mesh.userData.surface===21||mesh.material.isMeshBasicMaterial||mesh.userData.terrain6!==undefined)continue
+  const {position:p,color:c}=mesh.geometry.attributes
+  if(!c)continue
+  for(let j=0;j<p.count;j++){
+   const shade=amount(p.getX(j),p.getY(j),p.getZ(j))
+   c.setXYZ(j,c.getX(j)*(1-shade),c.getY(j)*(1-.90*shade),c.getZ(j)*(1-.71*shade))
+  }
+ }
+ for(const {lit,arr} of groups.values())if(!lit){
+  for(const item of arr){
+   const a=item[0].elements,s=amount(a[12],a[13]+.48*Math.abs(a[5]),a[14])
+   if(s>.006){
+    tint.set(item[1]);tint.r*=1-s;tint.g*=1-.90*s;tint.b*=1-.71*s
+    item[1]=tint.getHex()
+   }
+  }
+ }
+}
 function assembleBatches(){
  finishForks8()
+ daylight221(batches)
  for(const {geo,lit,sample=-1,arr} of batches.values()){
   const mat=lit?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.82,flatShading:false})
   stampMaterial(mat,sample);const m=new T.InstancedMesh(geo,mat,arr.length)

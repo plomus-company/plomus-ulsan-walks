@@ -196,7 +196,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={build:'KW2.2-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+   report8={build:'KW2.2.1-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
     navigationMs:performance.getEntriesByType?.('navigation')[0]?.domContentLoadedEventEnd||null}
    lastKey7=key;last6=format7(r,course,size)
@@ -253,7 +253,10 @@ function resolutionRatio(gpu,w,h){
  return Math.min(gpu?Math.min(devicePixelRatio,[1,1.5,2][budget.tier]):1,Math.sqrt(cap/(w*h)))
 }
 // Resolution steps have separate downgrade and recovery windows to avoid oscillation.
-function sampleBudget(now,ms){
+function sampleBudget(now,ms,idle=false){
+ // A still view intentionally redraws at reduced cadence. Do not count that
+ // gap as a missed frame, or upshift based on a cheap idle pass.
+ if(idle){budget.last=0;budget.fast=budget.slow=0;return}
  const dt=now-budget.last;budget.last=now
  if(running6||budget.mode||dt<=0||document.hidden)return
  if(dt>260&&ms<42){budget.slow=budget.fast=0;return}
@@ -562,7 +565,7 @@ function drawWithBudget(world,camera,drawScene){
  if(world===sc&&mode==='walk'&&timing21.requested!=null&&!running6){
   timing21.firstWalkMs=Math.round(performance.now()-timing21.requested);timing21.requested=null
  }
- if(start)sampleBudget(start,performance.now()-start)
+ if(start)sampleBudget(start,performance.now()-start,world===sc&&mode==='walk'&&!moving)
 }
 function qualityControl(button,languageIndex=0){
  if(!button)return
@@ -576,7 +579,7 @@ function qualityControl(button,languageIndex=0){
  }
  paint()
 }
-function buildSurface(k,src){
+function buildSurface(k,src,backend='both'){
  const values=new Uint8Array(65536),levels=[]
  let mean=0
  for(let i=0,p=0;i<65536;i++,p+=4){const v=(src[p]*3+src[p+1]*4+src[p+2])>>3;mean+=v;values[i]=v}
@@ -584,7 +587,7 @@ function buildSurface(k,src){
  const amp=[.96,.83,.84,.84,.99,.9,.97,.97,1,.84,.78,.87,1,.89,.86,.84][k]
  for(let i=0;i<65536;i++)values[i]=Math.max(46,Math.min(238,135+(values[i]-mean)*amp*147/Math.max(80,mean)))
  levels.push(values)
- for(let n=256;n>16;n/=2){
+ if(backend!=='gpu')for(let n=256;n>16;n/=2){
   const last=levels.at(-1),next=new Uint8Array(n*n/4)
   for(let i=0;i<next.length;i++){
    const j=(Math.floor(i/(n/2))*n+i%(n/2))*2
@@ -592,7 +595,7 @@ function buildSurface(k,src){
   }
   levels.push(next)
  }
- return {src,mean,levels}
+ return {src:backend==='cpu'?null:src,mean,levels,backend}
 }
 function readSurfaces(){
  if(typeof Image==='undefined')return
@@ -602,7 +605,7 @@ function readSurfaces(){
   const q=c.getContext('2d',{willReadFrequently:true}),w=image.naturalWidth/4,h=image.naturalHeight/4
   for(let k=0;k<16;k++){
    q.drawImage(image,(k%4)*w+4,(k>>2)*h+4,w-8,h-8,0,0,256,256)
-   surfaceTiles[k]=buildSurface(k,q.getImageData(0,0,256,256).data)
+   surfaceTiles[k]=buildSurface(k,q.getImageData(0,0,256,256).data,gl?'gpu':'cpu')
   }
   dirty=true
  }
@@ -613,7 +616,10 @@ function stampMaterial(m,index){
  if(index<0||!gl||!surfaceTiles[index]||m.userData.bound)return m
  let tex=textureCache.get(index)
  if(!tex){
-  const {src,levels}=surfaceTiles[index],out=new Uint8Array(src.length)
+  const tile=surfaceTiles[index],{src,levels}=tile
+  // The WebGL path retains its upload pixels for context restoration.
+  // Reuse this buffer instead of keeping an additional decoded RGBA copy.
+  const out=tile.backend==='gpu'?new Uint8Array(src.buffer,src.byteOffset,src.length):new Uint8Array(src.length)
   for(let k=0;k<65536;k++){
    const p=k*4,mean=(src[p]+src[p+1]+src[p+2])/3
    for(let j=0;j<3;j++)out[p+j]=Math.max(22,Math.min(255,182+(levels[0][k]-135)*1.11+(src[p+j]-mean)*(index>=12?.17:.46)))
@@ -624,7 +630,9 @@ function stampMaterial(m,index){
   tex.userData.shared=true;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
   tex.anisotropy=Math.min(gl.capabilities.getMaxAnisotropy(),mobileView()?2:4);tex.needsUpdate=true;textureCache.set(index,tex)
  }
- m.map=tex;m.userData.bound=true;m.color.multiplyScalar(1.93)
+ if(!m.userData.coloured221){m.color.multiplyScalar(1.93);m.userData.coloured221=true}
+ m.map=tex;m.userData.bound=true;m.userData.detail221=budget.tier===0
+ if(m.isMeshStandardMaterial){m.bumpMap=null;m.roughnessMap=null}
  m.roughness=[.78,.66,.93,.93,.84,.83,.82,.65,.58,.94,.23,.21,.6,.82,.58,.95][index]
  if(m.isMeshStandardMaterial){
   m.metalness=index===10?.27:index===11?.16:0
@@ -633,15 +641,13 @@ function stampMaterial(m,index){
   // shared linear-space texture is derived per material, never per object.
   if(budget.tier>0&&[0,1,4,5,6,7,8].includes(index)){
    if(!tex.userData.micro22){
-    const luminance=surfaceTiles[index].levels[0],data=new Uint8Array(128*128)
+    const luminance=surfaceTiles[index].levels[0],rg=new Uint8Array(128*128*2)
     for(let y=0;y<128;y++)for(let x=0;x<128;x++){
      const i=y*512+2*x
      const value=(luminance[i]+luminance[i+1]+luminance[i+256]+luminance[i+257])*.25
-     data[y*128+x]=Math.min(255,Math.max(110,218+(135-value)*.86))
+     rg[(y*128+x)*2+1]=Math.min(255,Math.max(110,218+(135-value)*.86))
     }
     // Three uses the green channel for roughness, so supply RG data.
-    const rg=new Uint8Array(data.length*2)
-    for(let i=0;i<data.length;i++)rg[2*i+1]=data[i]
     const rough=new T.DataTexture(rg,128,128,T.RGFormat)
     rough.flipY=true;rough.wrapS=rough.wrapT=T.RepeatWrapping;rough.generateMipmaps=true
     rough.minFilter=T.LinearMipmapLinearFilter;rough.magFilter=T.LinearFilter
@@ -651,6 +657,7 @@ function stampMaterial(m,index){
    m.roughness=Math.min(1,m.roughness*1.10)
   }
   if(index===10||index===11){m.emissive.set(index===10?0x192329:0x0d2831);m.emissiveIntensity=.45}
+  if(m.userData.water221){m.roughness=.29;m.metalness=.13}
  }
  m.needsUpdate=true
  return m
@@ -699,19 +706,32 @@ function prepareSurfaces(world,camera){
  if(!gl)return
  if(world===sc&&!world.userData.ground21)groupGround21(world)
  if(!world.userData.crownGroups)groupCrowns(world)
- if(surfaceTiles.length===16&&!world.userData.pbrReady){
-  world.traverse(o=>{let m=o.material;if(m?.userData?.sample>=0)stampMaterial(m,m.userData.sample)})
-  world.userData.pbrReady=true
+ const eco=budget.tier===0
+ if(surfaceTiles.length===16&&world.userData.eco221!==eco){
+  const seen=new Set()
+  world.traverse(o=>{
+   const m=o.material
+   if(!(m?.userData?.sample>=0)||seen.has(m))return
+   seen.add(m)
+   if(m.isMeshStandardMaterial&&m.userData.sample!==11&&m.userData.sample!==10&&m.userData.detail221!==eco){
+    m.userData.bound=false;m.userData.detail221=eco
+   }
+   stampMaterial(m,m.userData.sample)
+  })
+  world.userData.eco221=eco
  }
  if(world.userData.crownGroups.length){
   camera.updateMatrixWorld()
+  const last=world.userData.crownView221??={pose:new T.Matrix4(),projection:new T.Matrix4()}
+  if(last.tier===budget.tier&&last.pose.equals(camera.matrixWorld)&&last.projection.equals(camera.projectionMatrix))return
+  last.tier=budget.tier;last.pose.copy(camera.matrixWorld);last.projection.copy(camera.projectionMatrix)
   forestFrustum.setFromProjectionMatrix(forestView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(let {items,mesh} of world.userData.crownGroups){
    let n=0
    for(let s of items){
     forestSphere.center.copy(s.position);forestSphere.radius=Math.max(s.scale.x,s.scale.y)*.74
     if(!forestFrustum.intersectsSphere(forestSphere))continue
-    if(!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&n%2===1&&s.id%2)continue
+    if(!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&s.id%2)continue
     mesh.setMatrixAt(n++,forestMatrix.compose(s.position,camera.quaternion,s.scale))
    }
    mesh.count=n;mesh.frustumCulled=false
