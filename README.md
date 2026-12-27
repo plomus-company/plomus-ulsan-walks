@@ -114,3 +114,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## 기기에서 성능 확인하기
+
+코스의 현장 자료를 열고 10초 측정을 누르세요. 앞의 1초는 준비 시간이며 5초에 3인칭에서 1인칭으로 전환됩니다. 같은 코스와 화질에서 화면을 켜 둔 채 비교하세요. 다른 앱으로 전환하거나 화면 크기를 바꾸면 측정이 중단됩니다. 측정 중에는 내부 해상도를 유지합니다.
+
+- FPS는 실제 화면 갱신 콜백의 빈도입니다. P95는 측정 구간의 95%가 이 시간 이내였다는 뜻입니다.
+- 처리는 프레임을 만들고 그리기를 요청하는 데 쓴 시간의 중앙값입니다. WebGL의 GPU 완료 시간은 포함되지 않을 수 있습니다.
+- 그 외는 다음 콜백까지의 나머지 시간에 대한 중앙값입니다. 화면 동기화, 브라우저 스케줄링, GPU 대기 등 여러 요인이 포함됩니다.
+- 간격이 지나치게 불규칙하거나 표본이 적으면 경고를 표시하고 측정 결과로 화질을 낮추지 않습니다. 기록을 외부로 전송하지 않습니다.

@@ -140,10 +140,12 @@ function stepWalk(dt){
  stepRate=clamp3(stepRate+(moving?1:-1)*dt*8,0,1)
  if(old!==stepRate)dirty=true
  if(!moving&&!dirty)return
- $('progress').value=56-z
+ const progress=$('progress'),fraction=Math.round((56-z)*10)/10
+ if(progress.value!==fraction)progress.value=fraction
  coins.forEach((o,n)=>{if(!taken[n]&&Math.hypot(x-o.userData.lane,z-o.position.z)<1.23)taken[n]=true})
  const count=taken.filter(Boolean).length
- $('#metres').innerHTML='<span>'+Math.ceil(z-13)+' m</span><span class="gems">보석 '+count+'/3</span>'
+ const metres=$('#metres'),distance=Math.ceil(z-13),key7=distance*4+count
+ if(metres.last7!==key7){metres.last7=key7;metres.innerHTML='<span>'+Math.ceil(z-13)+' m</span><span class="gems">보석 '+count+'/3</span>'}
  $('#cue').style.display=travel>2?'none':'block'
  if(z<=13)cameraMode()
 }

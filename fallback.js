@@ -17,10 +17,30 @@ function raster(a,b,c,color,w,h,texture){
   vc=-c[4]*sz*C;va=-a[4]*sz/a[2]-vc;vb=-b[4]*sz/b[2]-vc
  }
  const red=color&255,green=(color>>8)&255,blue=(color>>16)&255
+ // Restrict expensive texture sampling to each scanline's intersection with
+ // the triangle. Narrow triangles retain the simple, division-free loop.
+ const spans=(x1-x0>=11),iy=dx1/area,jy=dx2/area
+ const edge=-du-dv,eps=.000001
+ const invU=du?1/du:0,invQ=dv?1/dv:0,invE=edge?1/edge:0
  for(let y=y0;y<=y1;y++){
-  let u=du*(x0-cx)+dx1/area*(y-cy),q=dv*(x0-cx)+dx2/area*(y-cy),k=y*w+x0
-  for(let x=x0;x<=x1;x++,k++,u+=du,q+=dv){
-   if(u<-.000001||q<-.000001||u+q>1.000001)continue
+  let u=du*(x0-cx)+iy*(y-cy),q=dv*(x0-cx)+jy*(y-cy)
+  let from=0,to=x1-x0
+  if(spans){
+   if(du>0)from=Math.max(from,(-eps-u)*invU)
+   else if(du<0)to=Math.min(to,(-eps-u)*invU)
+   else if(u< -eps)continue
+   if(dv>0)from=Math.max(from,(-eps-q)*invQ)
+   else if(dv<0)to=Math.min(to,(-eps-q)*invQ)
+   else if(q< -eps)continue
+   if(edge>0)from=Math.max(from,(u+q-1-eps)*invE)
+   else if(edge<0)to=Math.min(to,(u+q-1-eps)*invE)
+   else if(u+q>1+eps)continue
+   from=Math.ceil(from);to=Math.floor(to)
+   if(from>to)continue
+   u+=from*du;q+=from*dv
+  }
+  for(let x=from,k=y*w+x0+from;x<=to;x++,k++,u+=du,q+=dv){
+   if(!spans&&(u< -eps||q< -eps||u+q>1+eps))continue
    let d=u*A+q*B+C
    if(d<=depth[k])continue
    depth[k]=d
@@ -31,12 +51,18 @@ function raster(a,b,c,color,w,h,texture){
     }else pixels[k]=color
     continue
    }
-   const u0=((u*ua+q*ub+uc)/d+8388608)&mask,v0=((u*va+q*vb+vc)/d+8388608)&mask
+   const zTex=1/d,u0=((u*ua+q*ub+uc)*zTex+8388608)&mask,v0=((u*va+q*vb+vc)*zTex+8388608)&mask
    const f=(buf[v0*sz+u0]*3+118)>>2
    pixels[k]=0xff000000|Math.min(255,red*f>>7)|(Math.min(255,green*f>>7)<<8)|(Math.min(255,blue*f>>7)<<16)
   }
  }
 }
+// Tabulate the sRGB transfer once. Avoid three power functions per triangle.
+const transfer7=Uint8Array.from({length:8193},(_,k)=>{
+ const c=k/8192
+ return Math.round(255*(c<.0031308?c*12.92:1.055*Math.pow(c,.41666)-.055))
+})
+const channel7=c=>transfer7[Math.min(8192,Math.max(0,Math.round(8192*c)))]
 function painter(){
  const w=cv.width,h=cv.height,pv=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),world=new T.Matrix4(),m=new T.Matrix4(),col=new T.Color(),pt=new T.Vector4(),normal=v(0,0,0),sun=v(-.6,.76,-.23),fog=sc.fog.color
  if(!frame||frame.width!==w||frame.height!==h){frame=ctx.createImageData(w,h);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(w*h)}
@@ -80,8 +106,8 @@ function painter(){
  const light=obj.material.isMeshBasicMaterial?1:(.48+.73*Math.max(0,obj.material.side===T.DoubleSide?Math.abs(dot):dot))*(night?.54:1)
  if(rgb)tint.fromBufferAttribute(rgb,id);else tint.copy(col)
  if(!obj.material.isMeshBasicMaterial){tint.r*=1.04;tint.b*=.97}
- const hex=tint.multiplyScalar(light).lerp(fog,Math.min(.83,z*z*.000056)).getHex()
- const color=obj.material.userData.shadowRig?-2:0xff000000|((hex&255)<<16)|(hex&65280)|(hex>>16)
+ tint.multiplyScalar(light).lerp(fog,Math.min(.83,z*z*.000056))
+ const color=obj.material.userData.shadowRig?-2:0xff000000|(channel7(tint.b)<<16)|(channel7(tint.g)<<8)|channel7(tint.r)
  if(!cut)raster(a,b,c,color,w,h,activeTexture)
  else{
   const poly=[]
@@ -177,14 +203,15 @@ function foliagePixels(pv,w,h){
   }
  }
 }
-// Soft edge occlusion and a little stone/wood grain for software rendering.
+// Soft edge occlusion for software rendering.
 function finishPixels(w,h){
- for(let y=3;y<h-3;y++)for(let x=3,k=y*w+3;x<w-3;x++,k++){
-  let d=depth[k];if(d<.014)continue
-  let c=pixels[k],n=((Math.imul(k^75329,16978927)>>>27)-15)*.29
-  const e=Math.max(depth[k-3],depth[k+3],depth[k-3*w],depth[k+3*w])-d
-  if(e>d*.042&&e<d*.58)n-=Math.min(20,e*150/d)
-  let red=c&255,green=(c>>8)&255,blue=(c>>16)&255
-  pixels[k]=0xff000000|Math.max(0,Math.min(255,red+n))|Math.max(0,Math.min(255,green+n))<<8|Math.max(0,Math.min(255,blue+n))<<16
+ const sh=3*w
+ for(let y=3;y<h-3;y++)for(let k=y*w+3,last=(y+1)*w-3;k<last;k++){
+  const d=depth[k];if(d<.014)continue
+  const edge=Math.max(depth[k-3],depth[k+3],depth[k-sh],depth[k+sh])-d
+  // Texture tiles already supply grain. Apply occlusion only to depth breaks.
+  if(edge<=d*.042||edge>=d*.58)continue
+  const n=Math.min(20,Math.floor(edge*150/d)),c=pixels[k]
+  pixels[k]=0xff000000|Math.max(0,(c&255)-n)|Math.max(0,((c>>>8)&255)-n)<<8|Math.max(0,((c>>>16)&255)-n)<<16
  }
 }
