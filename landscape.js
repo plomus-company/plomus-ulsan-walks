@@ -79,20 +79,25 @@ let trail9
 function terrain6(id,isDusk){
  const g=field6[id],low=Math.min(...g.h),range=Math.max(1,Math.max(...g.h)-low)
  trail9=naturalProfile9(g)
- const tones=night?[0x142f43,0x21394d,0x444f6e,0x293e57]:isDusk?[0x416277,0x646058,0x9c7972,0x958065]:[0x4d899c,0x376350,0x869291,0x70915a]
+ // Water, trees, built land, grass, cropland, exposed ground and wetland.
+ const tones=night?[0x142f43,0x21394d,0x444f6e,0x293e57,0x38485b,0x41465c,0x203f4a]:
+  isDusk?[0x416277,0x646058,0x9c7972,0x958065,0xb39460,0xaa867a,0x667262]:
+  [0x4d899c,0x376350,0x869291,0x70915a,0xa6a157,0xa79a87,0x548578]
+ const vertical=Math.min(.103,38/range)
+ const at=(u,v)=>groundSample9(g,u,v)
  const N=gl?(budget.tier===0?112:192):76,M=gl?(budget.tier===0?22:36):14
  const ambient32=exposure32(g)
  const land=grid3(N,M,(j,k)=>{
-  const a=j*2*Math.PI/N,s=Math.sin(a),c=-Math.cos(a),f=k/M,r=75+885*f,x=r*s,z=r*c
-  const code=g.cover[Math.round(32+z/30)*65+Math.round(32+x/30)],at=(u,v)=>groundSample9(g,u,v)
-  const rise=(at(x,z)-low)*Math.min(.103,38/range)
+  const a=(j%N)*2*Math.PI/N,s=Math.sin(a),c=-Math.cos(a),f=k/M,r=75+885*f,x=r*s,z=r*c
+  const code=g.cover[Math.round(32+z/30)*65+Math.round(32+x/30)]
+  const sampled=at(x,z),rise=(sampled-low)*vertical
   // Finite differences in metres. Suppress rooftop relief on water.
   const east=at(x+30,z),west=at(x-30,z),north=at(x,z-30),south=at(x,z+30)
   const dx=(east-west)/60,dz=(south-north)/60
   const normalLight=(.71+.58*dx-.39*dz)/Math.sqrt(1+dx*dx+dz*dz)
-  const hollow=Math.max(0,(east+west+north+south)*.25-at(x,z))
+  const hollow=Math.max(0,(east+west+north+south)*.25-sampled)
   const shade=code===80?.93:.61+.54*Math.max(0,normalLight)-Math.min(.16,.008*hollow)
-  const tone=code===80?0:code===10?1:code===50||code===60?2:3
+  const tone=code===80?0:code===10?1:code===50?2:code===40?4:code===60?5:code===90?6:3
   const dist=54+f*94
   return [s*dist,-1.5+Math.min(1,f*7)*(rise+(tone?1.7:0)),25+c*dist,tones[tone],shade*(1-.22*f)*groundSample9(ambient32,x,z)]
  },true)

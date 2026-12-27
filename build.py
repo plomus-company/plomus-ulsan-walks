@@ -12,6 +12,8 @@ from pathlib import Path as P
 import subprocess,json,shutil,zlib
 sites=json.load(open('directory.data'))
 common='\n'.join(P(file+'.js').read_text()for file in ['landscape','fallback','scene','game'])
+from pack_relief import pack
+common=pack(common)
 r=subprocess.run(['node_modules/.bin/esbuild','--bundle','--minify','--legal-comments=inline'],input=common.encode(),stdout=subprocess.PIPE,check=True)
 lib='/*'+P('node_modules/three/LICENSE').read_text()+'*/\n'+r.stdout.decode()
 assert len(lib)>300000

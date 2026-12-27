@@ -283,7 +283,12 @@ window.onkeydown=e=>{if(lost8||inspecting6||running6)return;
 window.onkeyup=e=>delete keys[e.code]
 window.onblur=()=>{release();if(go&&mode==='walk')pause()}
 window.addEventListener('resize',()=>dirty=true)
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
+// Let the first page finish its asset requests before starting offline storage.
+function offlineL1(){
+ if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
+}
+if(document.readyState==='complete')offlineL1()
+else window.addEventListener('load',offlineL1,{once:true})
 // Nationwide Walks passport. The optional handoff is a fixed-length bit set.
 // Each of the 60 walks has one bit for its photo and one for its hidden seal.
 // No photos, names, timestamps, scores or device IDs leave this origin.
