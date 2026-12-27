@@ -221,6 +221,10 @@ function shelter(x,y,z,size){
 }
 function eaves(x,y,z,w,d,h){
  carveGate(x,y,z,w,d,h)
+ if(gl)for(const a of [-1,1])for(const b of [-1,1]){
+  box(0x5b6770,x+w*.492*a,y+h*.16,z+d*.49*b,.22,.12,.32,null,false,0,0,a*.13)
+  box(0x3b4754,x+w*.492*a,y+h*.16+.084,z+d*.49*b,.14,.087,.23,null,false,0,0,a*.17)
+ }
  const edge=[[-1,-1],[-1,1],[1,1],[1,-1],[-1,-1]]
  for(let s=0;s<4;s++){
   let seg=Math.ceil((s%2?w:d)*2.4)
@@ -285,6 +289,11 @@ function marketRow(){
   const z=4.95*n-1,x=side*5.05,c=china?0xb53126:pick([0xb33328,0xb55e28,0x237265,0x2b516b])
   const brick=pick([0x97897a,0x897665,0xa38873,0x816a57])
   box(brick,x+side*3.7,3.18,z,4.9,7.1,4.93)
+  if(gl){
+   box(0x454848,x+side*.855,3.53,z,.085,.118,4.94)
+   box(0x9b9684,x+side*.82,3.61,z,.12,.045,4.94)
+   box(0x6b6860,x+side*.93,2.89,z+2.35,.086,5.81,.084)
+  }
   box(0x574538,x+side*1.26,3.38,z,.33,.19,4.96)
   box(0x664837,x+1.1*side,5.97,z,.54,.121,4.9)
   box(0x4b4e44,x+side,3.92,z,.38,.19,4.87)
@@ -700,14 +709,14 @@ function render(t,menu,shoot,x,z,moving){
  // eye, including the final souvenir shot. No detached camera or orbit.
  const eye=1.62
  const gait=shoot||lensOpen||steady22?0:stepRate
- const drift=.012*Math.sin(walkPhase)*gait
+ const drift=(.009*Math.sin(walkPhase)+.0014*Math.sin(3*walkPhase))*gait
  const bendAngle=Math.atan2(curve(z+2)-curve(z-2),4)
  const yaw=viewYaw+(shoot?Math.atan2(wx,z):bendAngle*.78)
- const grade=(heightAt(z-1.6)-heightAt(z+1.6))/3.2
+ const grade=(heightAt(z-1.6)-heightAt(z+1.6))*.215+(heightAt(z-3.1)-heightAt(z+3.1))*.0503
  const aim=['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3:5.25
  const pitch=shoot?Math.atan2(aim-h-eye,Math.hypot(wx,z)):-.055+.62*Math.atan(grade)*Math.cos(viewYaw)
  cam.fov=(shoot?67:60)+Math.max(0,Math.min(1,(1.2-f)/.73))*10
- cam.position.set(wx+Math.cos(yaw)*drift,h+eye-.011*Math.cos(walkPhase*2)*gait,z-Math.sin(yaw)*drift)
+ cam.position.set(wx+Math.cos(yaw)*drift,h+eye-(.009*Math.cos(walkPhase*2)+.0018*Math.sin(walkPhase*4))*gait,z-Math.sin(yaw)*drift)
  cam.rotation.set(clamp3(pitch+viewPitch,-1.25,1.32),yaw,0,'YXZ')
  cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
  if(skyLayer){

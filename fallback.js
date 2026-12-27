@@ -81,6 +81,7 @@ function painter(){
  const density=sc.fog.density||.008
  pixels.fill(0);depth.fill(0);sc.updateMatrixWorld()
  const frustum=new T.Frustum().setFromProjectionMatrix(pv),bound=new T.Sphere(),tint=new T.Color()
+ const norm25=new T.Matrix3()
  const clip=(p,q)=>{
   const s=(.09-p[2])/(q[2]-p[2])
   return [(p[0]*p[2]*(1-s)+q[0]*q[2]*s)/.09,(p[1]*p[2]*(1-s)+q[1]*q[2]*s)/.09,.09,p[3]+s*(q[3]-p[3]),p[4]+s*(q[4]-p[4])]
@@ -93,16 +94,22 @@ function painter(){
  const uv=g.attributes.uv,tx=uv&&surfaceTiles[obj.material.userData.sample]
  const range=budget.tier===0?28:54
  for(let k=0;k<(obj.isInstancedMesh?obj.count:1);k++){
- if(obj.isInstancedMesh){obj.getMatrixAt(k,world);obj.getColorAt(k,col)}else{world.copy(obj.matrixWorld);col.copy(obj.material.color)}
- if(!frustum.intersectsSphere(bound.copy(g.boundingSphere).applyMatrix4(world)))continue
+ const cached25=obj.userData.cpu25?.[k]
+ if(!cached25){
+  if(obj.isInstancedMesh)obj.getMatrixAt(k,world);else world.copy(obj.matrixWorld)
+  bound.copy(g.boundingSphere).applyMatrix4(world)
+ }else bound.copy(cached25)
+ if(!frustum.intersectsSphere(bound))continue
  const delta=bound.center.distanceToSquared(cam.position)
  if(!budget.tier&&obj.isInstancedMesh&&delta>1100&&bound.radius<.78)continue
  if(obj.isInstancedMesh&&bound.radius*bound.radius*h*h<delta*(budget.tier===0?12:2.15))continue
+ if(cached25)obj.getMatrixAt(k,world)
+ if(obj.isInstancedMesh)obj.getColorAt(k,col);else col.copy(obj.material.color)
  const activeTexture=tx&&(delta<range*range||bound.radius>6)?tx:null
  const M=world.elements
  const sx=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.max(Math.abs(M[0]),Math.abs(M[8]))*.4)):1
  const sy=obj.isInstancedMesh&&activeTexture?Math.max(1,Math.round(Math.abs(M[5])*.4)):1
- m.multiplyMatrices(pv,world)
+ norm25.getNormalMatrix(world);m.multiplyMatrices(pv,world)
  for(let j=0;j<arr.count;j++){
   pt.set(arr.getX(j),arr.getY(j),arr.getZ(j),1).applyMatrix4(m)
   const t=pts[j],d=pt.w||.0001
@@ -115,7 +122,7 @@ function painter(){
  if(!cut&&(Math.max(a[0],b[0],c[0])<0||Math.min(a[0],b[0],c[0])>w||Math.max(a[1],b[1],c[1])<0||Math.min(a[1],b[1],c[1])>h))continue
  if(!cut&&(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])>=0&&obj.material.side!==T.DoubleSide)continue
  const z=(a[2]+b[2]+c[2])/3
- const dot=normal.fromBufferAttribute(n,id).transformDirection(world).dot(sun)
+ const dot=normal.fromBufferAttribute(n,id).applyNormalMatrix(norm25).dot(sun)
  const light=obj.material.isMeshBasicMaterial?1:(.48+.73*Math.max(0,obj.material.side===T.DoubleSide?Math.abs(dot):dot))*(night?.54:1)
  if(rgb)tint.fromBufferAttribute(rgb,id);else tint.copy(col)
  if(!obj.material.isMeshBasicMaterial){const warmth=Math.max(0,dot)
@@ -172,14 +179,14 @@ function canopy(x,y,z,w,h,theme,variant=0){
     buds.push({cx,cy,r})
     for(let k=0;k<58;k++){
      const t=k/58
-     paint(96+(cx-96)*t+Math.sin(t*3.1)*(cx-96)*.087,34+(cy-34)*t,1.4-t,0x433a2a,theme===3?.5:1)
+     paint(96+(cx-96)*t+Math.sin(t*3.1)*(cx-96)*.087,34+(cy-34)*t,1.58-t,0x433a2a,theme===3?.5:1)
     }
    }
    for(let {cx,cy,r} of buds){
     for(let k=0;k<154;k++){
      const a=rnd()*6.283,d=Math.sqrt(rnd()),u=Math.sin(a)*d,v=Math.cos(a)*d
-     const f=.49+(cy-95)*.0043-.16*u+.21*v+.43*(rnd()-.5)
-     paint(cx+u*r*1.08,cy+v*r,1+rnd()*2.43,palettes[Math.max(0,Math.min(4,Math.floor(f*5)))],.79+rnd()*.29)
+     const f=.455+(cy-95)*.0045-.18*u+.23*v+.41*(rnd()-.5)+.055*Math.sin(11*u+v*6)
+     paint(cx+u*r*1.08,cy+v*r,(.8+rnd()*2.49)*(theme===4?.80:1),palettes[Math.max(0,Math.min(4,Math.floor(f*5)))],.79+rnd()*.29)
     }
    }
   }
