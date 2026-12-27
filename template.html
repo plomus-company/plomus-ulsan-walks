@@ -66,11 +66,19 @@ button.gold{background:#ffda87;color:#211907;box-shadow:0 4px 16px #0002}
 @media(max-width:365px){.menu header button,.walk header button{font-size:13px;padding:8px}.menu .brand{letter-spacing:.03em}.rail button{padding:9px 7px;font-size:14px;word-break:normal}.modeBar{gap:3px}}
 @media(max-height:550px){#ui.menu article{top:23%}.menu h1{font-size:9vh;margin:5px 0}.menu article small{font-size:12px}.menu article p{font-size:15px}.menu footer:before{bottom:calc(100% + 4px);font-size:12px}.menu footer{gap:8px}.rail button{min-height:66px;padding:10px;font-size:14px;gap:3px}.rail small,.rail .selected small{font-size:12px}#play{font-size:16px;padding:8px 16px}.rail .selected:after{width:6px;height:6px}.menu header button,.walk header button{padding:7px 13px;font-size:14px}.progress strong{font-size:14px}}
 
-#vista.finder{background-size:cover;isolation:isolate}
-#vista.finder:before{content:"";position:absolute;inset:0;backdrop-filter:blur(18px);background:#06162691}
-#vista.finder:after{content:"";position:absolute;width:min(94vw,83vh);aspect-ratio:1.5;top:46%;left:50%;transform:translate(-50%,-50%);background:inherit;background-image:inherit;background-position:inherit;background-size:cover;border:2px solid white;box-shadow:0 14px 38px #04122080}
-body:has(.finder[style*="block"]) #ui.walk:has(#snap):before{display:none}
-@media(max-height:550px){#vista.finder:after{width:66vh;top:44%}.walk:has(#snap) #message{font-size:12px;padding:4px 12px}.walk:has(#snap) .progress{display:none}.walk:has(#snap) header{justify-content:flex-end}.walk:has(#snap) footer{gap:3px}}
-@media(orientation:landscape){.walk:not(:has(#snap)) #message{position:absolute;top:5%;left:50%;transform:translateX(-50%);max-width:34vw;font-size:14px}}
-@media(max-width:620px) and (orientation:landscape){.walk:not(:has(#snap)) #message{position:static;transform:none;max-width:100%}}
+#ui.walk{padding: max(env(safe-area-inset-top),3vh) 4vw max(env(safe-area-inset-bottom),4vh);background:linear-gradient(#051c3444,transparent 26%,transparent 76%,#02111845)}
+.walk header{align-items:flex-start}.walk .progress{min-width:142px;color:#fff;border-radius:15px;background:#0c202bdf}
+.walk .progress strong{font-size:17px}.walk #metres{font-size:13px;color:#f1f5f1;margin-top:6px}
+#ui.walk:not(:has(#snap)) footer{flex-direction:row;justify-content:space-between;align-items:end}
+#stick{width:clamp(110px,23vmin,154px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:radial-gradient(#09152355,#06223555);box-shadow:0 0 0 1px #fff9,inset 0 0 0 9px #15273844;touch-action:none;position:relative;cursor:grab}
+#stick:before,#stick:after{content:"";position:absolute;inset:8px 48%;border-block:4px solid #fffe;border-radius:4px}
+#stick:after{transform:rotate(90deg)}
+#stickDot{width:42%;aspect-ratio:1;background:linear-gradient(125deg,#fffef7,#e1dfda);border-radius:50%;box-shadow:0 4px 15px #0004}
+.actions{display:flex;flex-direction:column;align-items:flex-end;gap:10px}.actions button{backdrop-filter:blur(14px);border:1px solid #fff5;font-size:15px}
+.actions #pause{min-width:120px;min-height:54px;background:#ffda87;color:#152637}
+#cue{position:absolute;top:23%;max-width:94vw;padding:10px 16px;border-radius:22px;left:50%;transform:translateX(-50%);background:#112636c7;white-space:nowrap;pointer-events:none;font-size:14px}
+.walk:has(#snap) #switch{display:none}
+@media(max-height:510px){#stick{width:102px}#cue{top:4%;font-size:13px}#ui.walk .progress{padding:7px 10px}.actions #pause{min-height:41px}.walk .actions{gap:6px}.actions button{padding:8px 12px;min-height:38px}#ui.walk:has(#snap) #message{font-size:12px}}
+@media(max-height:510px) and (max-width:680px){#cue{top:31%}}
+@media(max-width:375px){#ui.walk .progress{min-width:0}.walk .progress strong{font-size:15px}#cue{font-size:12px}}
 </style><body><div id="vista" aria-hidden="true"></div><canvas></canvas><main id="ui"></main><script>/*GAME*/</script></body></html>

@@ -6,12 +6,12 @@ try{if(cv.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:t
 if(!gl)ctx=cv.getContext('2d')
 function resize(){
  const w=innerWidth,h=innerHeight;cam.aspect=w/h
- let k=gl?Math.min(devicePixelRatio,1.65,Math.sqrt(2100000/(w*h))):Math.min(1,Math.sqrt(360000/(w*h)))
+ let k=gl?Math.min(devicePixelRatio,1.65,Math.sqrt(1500000/(w*h))):Math.min(1,Math.sqrt(260000/(w*h)))
  cv.width=Math.round(w*k);cv.height=Math.round(h*k)
  if(gl)gl.setSize(cv.width,cv.height,false)
 }
 resize();window.addEventListener('resize',resize)
-const boxGeo=new T.BoxGeometry(),round=new T.DodecahedronGeometry(1),oct=new T.OctahedronGeometry(1),tubes=new Map(),mats=new Map()
+const boxGeo=new T.BoxGeometry(),round=new T.IcosahedronGeometry(1,gl?1:0),oct=new T.OctahedronGeometry(1),tubes=new Map(),mats=new Map()
 const navy=0x17364a,red=0xdf573c,teal=0x157c77,cream=0xffe7b1,gold=0xffbd36,white=0xfaf2dc,stone=0xbcb3a7
 function group(parent=sc){let g=new T.Group;parent.add(g);return g}
 let batches
@@ -34,34 +34,9 @@ function cyl(c,x,y,z,r,h,k=1,n=12,g,l,rz=0){
  return mesh(tubes.get(id),c,x,y,z,r,h,r,g,l,0,0,rz)
 }
 function line(c,a,b,r,lit=false){const dx=b[0]-a[0],dy=b[1]-a[1];box(c,(a[0]+b[0])/2,(a[1]+b[1])/2,a[2],Math.hypot(dx,dy)+.04,r,r,null,lit,0,0,Math.atan2(dy,dx))}
-function house(x,y,z,s=1,open=false,roof=navy){
- let B=(c,u,t,a,w,h,d,l)=>box(c,x+u*s,y+t*s,z+a*s,w*s,h*s,d*s,null,l)
- B(stone,0,.26,0,10,.52,6)
- if(!open)B(0xefd4a6,0,2,0,8,3.2,4.6)
- for(let j=-2;j<=2;j++){
-  B(0xac432e,j*2,2.25,2.46,.31,3.9,.32)
-  if(!open&&j<2){B(0x9e533b,j*2+1,1.9,2.35,1.55,2.65,.18);B(0xffca74,j*2+1,2.35,2.49,1.29,1.4,.07,true)
-   for(let k=-1;k<=1;k++)B(0x875238,j*2+1+k*.34,2.34,2.54,.065,1.42,.05)
-  }
- }
- B(teal,0,3.9,0,10,.56,6);B(cream,0,4.23,0,11,.12,6.6)
- for(let k=0;k<7;k++)B(roof,0,4.38+k*.22,0,11.8-k*.72,.28,7.45-k*1.02)
- B(stone,0,5.91,0,8,.15,.36)
- for(let f of [-1,1]){B(roof,5.6*f,4.62,0,1,.45,7.2);B(roof,5.95*f,4.94,0,.52,.38,7.2);B(red,4.8*f,3.22,2.44,.53,.9,.52,true)}
-}
-function tree(x,z,k,blossom=false){
- let y=1.65*k
- cyl(0x775141,x,y,z,.19*k,y*2,.69,6)
- let tint=blossom?pick([0xf88981,0xffbbba,0xffdcbb]):pick([0x51a66f,0x359274,0x87b951,0x347a62])
- for(let j=-1;j<=1;j++)ball(tint,x+j*k,(3.45-.63*Math.abs(j))*k,z+(R()-.5)*1.5,1.45*k,1.59*k,1.52*k)
-}
-function skyline(z,high){
- for(let j=-10;j<=10;j++){
- let h=(4+R()*14)*high,x=j*4.5,c=pick([0x486681,0x586a83,0x708da0,0x3f6479])
- box(c,x,h/2,z,4.12,h,4)
- for(let i=1;i<h;i+=1.6)if(R()<.81)box(night?pick([0xfece72,0xff968a,0x82c7fd]):0x98cfdd,x,i,z+2.1,3.18,.44,.08,null,true)
- }
-}
+function house(x,y,z,s=1,open=false){village(x,y,z,s,open)}
+function tree(x,z,k,bloom=false){fir(x,0,z,k*4.4,bloom&&D.slug==='jeonbuk')}
+function skyline(z,h){highRises(z,h)}
 function landmark(p,name){
  let type=p.model
  if(type==='gate'||type==='fort'){
@@ -82,17 +57,6 @@ function landmark(p,name){
  line(arch?(name==='세종'?0xfbd171:0xf988ad):c,[j,y(j),.5],[j+1,y(j+1),.5],arch?.51:.15,true)
  if(y(j)>3.6)box(0xfcc785,j,(y(j)+3.5)/2,.5,.055,y(j)-3.5,.07,null,true)
  }
- }else if(type==='market'){
- for(let side of [-1,1])for(let i=0;i<6;i++){
- let z=9-4.7*i,x=side*5.9,c=pick([0xe94345,0xff802e,0x188b88,0x275ea0])
- box(0x97553c,x,1,z,3.3,2,4.6);box(0xffdc87,x,2,z,3.7,.18,4.65,null,true)
- box(0x4e4666,x+3.1*side,4.55,z,4.2,9,4.73)
- for(let k=-3;k<=3;k++)box(k%2?c:cream,x,4.3,z+k*.66,4.65,.23,.67,null,false,0,0,.16*side)
- for(let j=0;j<7;j++)ball(pick([red,gold,teal,white]),x-side,2.32,z+j*.54-1.7,.46,.34,.32)
- box(navy,0,6,z,13,.07,.07)
- for(let j=-3;j<=3;j++){cyl(j%2?0xff4f34:0xffbf46,j*1.5,5.44,z,.32,.76,1,8,null,true);cyl(navy,j*1.5,5.94,z,.04,.3)}
- }
- house(0,0,-19,1.9,true)
  }else if(type==='lighthouse'){
  for(let i=0;i<13;i++)ball(0x425261,(R()-.5)*16,-.53,(R()-.5)*6,1.9,1.52,1.89)
  cyl(white,0,5,0,2.18,10,.64);cyl(red,0,10.1,0,2.05,.65);cyl(0xffed82,0,11.35,0,1.22,2,1,12,null,true);cyl(red,0,13,0,2,1.52,0)
