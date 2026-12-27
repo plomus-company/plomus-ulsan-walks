@@ -32,6 +32,15 @@ try{
 }catch{saved=false}
 const times=()=>[L6("아침","Dawn","朝","晨"),L6("노을","Dusk","夕暮れ","黄昏"),L6("밤","Night","夜","夜")],count=()=>Object.keys(pics).length,score=k=>'★'.repeat(k)+'☆'.repeat(3-k),bind=(id,f)=>document.getElementById(id).onclick=f
 function button(id,label,cl=''){return '<button id="'+id+'" class="'+cl+'">'+label+'</button>'}
+// KW-W5. Merge valid photos from another tab before saving.
+function refreshAlbumW5(active=-1){
+ const other=JSON.parse(localStorage.getItem(key)||'{}')
+ for(let n=0;n<3;n++){
+  const p=other?.[n],prior=pics[n]
+  if(!p||![1,2,3].includes(p.stars)||!(typeof p.pic==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.pic)))continue
+  if(!prior||p.stars>prior.stars||(n!==active&&p.stars===prior.stars))pics[n]={stars:p.stars,pic:p.pic}
+ }
+}
 function sheet(title,html,back){
  go=false;hold=0;keys={}
  $('#pop')?.remove()
@@ -131,7 +140,8 @@ function bearing22(){
  const label='◇  '+['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8]+'  '+Math.ceil(Math.hypot(a,b))+' m'
  if(cue.textContent!==label){cue.textContent=label;cue.style.display='block';cue.style.pointerEvents='none'}
 }
-function release(){joystick=[0,0];keys={};pan=null;hold=0;if($('#stickDot'))$('#stickDot').style.transform='none'}
+let stickOwnerW5=null
+function release(){stickOwnerW5=null;joystick=[0,0];keys={};pan=null;hold=0;if($('#stickDot'))$('#stickDot').style.transform='none'}
 function play(){
  beginWalk21(i)
  lensOpen=false;lensZoom=1
@@ -150,9 +160,12 @@ function play(){
   else joystick=[0,0]
   $('#stickDot').style.transform='translate('+u/f+'px,'+v/f+'px)';dirty=true
  }
- pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);updatePad(e)}
- pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))updatePad(e)}
- pad.onlostpointercapture=()=>{joystick=[0,0];$('#stickDot').style.transform='none';dirty=true}
+ pad.onpointerdown=e=>{if(stickOwnerW5!=null)return;pad.setPointerCapture(e.pointerId);stickOwnerW5=e.pointerId;updatePad(e)}
+ pad.onpointermove=e=>{if(stickOwnerW5===e.pointerId&&pad.hasPointerCapture(e.pointerId))updatePad(e)}
+ pad.onpointercancel=pad.onpointerup=pad.onlostpointercapture=e=>{
+  if(stickOwnerW5!==e?.pointerId)return
+  stickOwnerW5=null;joystick=[0,0];const dot=$('#stickDot');if(dot)dot.style.transform='none';dirty=true
+ }
 }
 function pause(){
  go=!go;$('#pause').textContent=go?L6("멈춤","Stop","停止","停止"):L6("자동 걷기","Auto walk","自動歩行","自动行走");activeButton('pause',go);dirty=true
@@ -243,7 +256,7 @@ function snap(){
  p.answers.forEach((a,n)=>bind('q'+n,()=>{
  if(n!==p.correct){$('#feedback').textContent=L6("단서를 읽고 다시 골라 보세요.","Read the clue and try again.","ヒントを読んでもう一度。","请阅读提示，再选一次。");return}
  if(!pics[i]||stars>=pics[i].stars)pics[i]={stars,pic}
- try{localStorage.setItem(key,JSON.stringify(pics));saved=true}catch{saved=false}
+ try{refreshAlbumW5(i);localStorage.setItem(key,JSON.stringify(pics));saved=true}catch{saved=false}
  mode='result'
  sheet(count()===3?L6("세 코스 완주!","All three walks complete!","全コース踏破！","三条路线全部完成！"):L6("여권 도장 획득","Passport stamped","スタンプ獲得","已获护照印章"),'<img class="photo" src="'+pic+'" alt="'+p.name+'"><h3>'+score(stars)+'　'+p.item+L6("</h3><p>보석 ","</h3><p>Gems ","</h3><p>宝石 ","</h3><p>宝石 ")+taken.filter(Boolean).length+'/3 · '+(saved?L6("여권에 최고 기록 저장","Best score saved","最高記録を保存","已保存最高记录"):L6("현재 창에만 보관 중","Saved for this tab only","このタブでのみ保存","仅限当前标签页"))+'</p>'+button('next',count()===3?L6("여행 여권 보기","View passport","旅券を見る","查看护照"):L6("다음 여행지","Next stop","次の名所へ","下一站"),'gold')+button('savePic',L6("방금 찍은 사진 저장","Save this photo","この写真を保存","保存刚拍的照片"),'answer'),()=>menu())
  bind('savePic',()=>{const a=document.createElement('a');a.download=D.slug+'-'+(i+1)+'.jpg';a.href=pic;a.click()})
@@ -281,7 +294,10 @@ window.onkeydown=e=>{if(lost8||inspecting6||running6)return;
  if(mode==='menu'&&['ArrowLeft','ArrowRight'].includes(e.code))menu((i+(e.code==='ArrowLeft'?2:1))%3)
 }
 window.onkeyup=e=>delete keys[e.code]
-window.onblur=()=>{release();if(go&&mode==='walk')pause()}
+function suspendW5(){release();if(go&&mode==='walk')pause()}
+window.onblur=suspendW5
+window.addEventListener('pagehide',suspendW5)
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden)suspendW5()})
 window.addEventListener('resize',()=>dirty=true)
 // Let the first page finish its asset requests before starting offline storage.
 function offlineL1(){

@@ -129,13 +129,7 @@ function hikingPath(){
   for(const [x,z] of [[x1,z0],[x1,z1],[x2,z1],[x2,z0]]){
    P.push(curve(z)+x,heightAt(z),z)
    const falloff=Math.abs(x)/3.4,band=Math.sin(z*1.84-x)*.06+Math.sin(z*3+x*2)*.05
-   const lamp=Math.exp(-.42*((z-6+45)%9-4.5)**2-2*(3.32-Math.abs(x))**2)
-   shade.set(color).multiplyScalar(lum*(.99-.48*falloff**3+band*falloff))
-   if(dusk||night)shade.lerp(new T.Color(0xffbb58),lamp*(wood?.16:.46))
-   else if(!waterway){
-    const leaves=Math.sin(z*1.24+x*1.94)*Math.cos(x*.72-z*.33)+.48*Math.cos(x*4-z*2.6)
-    shade.multiplyScalar(.795+Math.sin(z*.76+x*.5)*.112+.155*leaves)
-   }
+   shade.set(color).multiplyScalar(lum*(.95-.29*falloff**3+band*falloff))
    C.push(shade.r,shade.g,shade.b)
   }
   I.push(q,q+1,q+2,q,q+2,q+3)
@@ -149,7 +143,7 @@ function hikingPath(){
    strip(-3.4+k*a+gap,-3.4+(k+1)*a-gap,z,z+course-gap,tint,.88+R()*.08)
   }
  }
- facets(P,C,I,false,wood?2:valley?12:10)
+ sc.userData.pathLight25=facets(P,C,I,false,wood?2:valley?12:10)
  if(!wood&&site.model!=='market'){
   for(let i=0;i<195;i++){
    const z=14+R()*46,x=(i%2?1:-1)*(3.32-2.55*R()**3),l=.027+R()*.057
@@ -587,6 +581,62 @@ function bakeHorizon(){
 }
 // Approximate skylight blocked by nearby structures. Bake only at scene creation,
 // before indexing immutable instance colours. Each cell covers 0.5 m of the walk.
+// Bake the light that reaches the path once at scene assembly. Canopies
+// are cutout sprites, so their leaf clusters never enter the shadow pass.
+function pathLight25(){
+ const floor=sc.userData.pathLight25
+ if(!floor)return
+ delete sc.userData.pathLight25
+ const {position:p,color:c}=floor.geometry.attributes
+ const light=sc.children.find(o=>o.isDirectionalLight)
+ const sun=light.position.clone().sub(light.target.position)
+ const sx=sun.x/sun.y,sz=sun.z/sun.y
+ const crowns=[],lanterns=[]
+ for(const o of sc.children){
+  if(!o.isSprite)continue
+  const {x,y,z}=o.position
+  if(o.userData.lightHalo)lanterns.push({x,y,z})
+  else if(Math.abs(x)<21)crowns.push({x,y,z,inv:2.5/(o.scale.x*o.scale.x+.01)})
+ }
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+  const cross=capital6?x/4.5:(x-curve(z))/3.4
+  const edge=Math.min(1,Math.abs(cross))
+  // Walked centres are cleaner and less cool than sheltered edges.
+  const mottled=Math.sin(4.73*x+1.76*z)*Math.cos(3.81*z-2.68*x)
+  const border=Math.min(1,edge*edge*(.87+.13*mottled))
+  let cover=0,amber=0
+  for(let k=0;k<crowns.length;k++){
+   const b=crowns[k],rise=b.y-y
+   if(rise<=0)continue
+   const v=z-b.z+sz*rise
+   if(v>5||v< -5)continue
+   const u=x-b.x+sx*rise
+   const f=1-(.73*u*u+v*v)*b.inv
+   if(f>0)cover+=f*f
+  }
+  for(let k=0;k<lanterns.length;k++){
+   const b=lanterns[k],h=b.y-y
+   if(h<=0)continue
+   const u=x-b.x,v=z-b.z,q=1-(u*u+v*v)/(3.25*h*h)
+   if(q>0)amber+=q*q
+  }
+  const shade=cover/(.47+cover)*(.89+.11*mottled)*(night?.24:.66)
+  const glow=Math.min(1,amber)*(night?.38:.19)
+  const stone=capital6?.86:1
+  const a=stone*(1-.18*border)
+  c.setXYZ(i,c.getX(i)*a*(1-shade)+glow,c.getY(i)*a*(1-.81*shade)+.49*glow,c.getZ(i)*(a+.038*border)*(1-.52*shade)+.125*glow)
+ }
+ // The software rasterizer samples the first vertex of each pair of triangles.
+ // Both path builders emit consecutive quads in ascending vertex order.
+ if(!gl){
+  const idx=floor.geometry.index.array,rgb=c.array
+  for(let j=0;j<idx.length;j+=6){
+   const u=3*idx[j],v=3*idx[j+1],w=3*idx[j+2],t=3*idx[j+5]
+   for(let k=0;k<3;k++)rgb[u+k]=.25*(rgb[u+k]+rgb[v+k]+rgb[w+k]+rgb[t+k])
+  }
+ }
+}
 function daylight221(groups){
  const N=192,tops=new Float32Array(N*N).fill(-100),tint=new T.Color()
  for(const {lit,arr} of groups.values())if(!lit){
@@ -636,6 +686,7 @@ function daylight221(groups){
 function assembleBatches(){
  finishForks8()
  daylight221(batches)
+ pathLight25()
  for(const {geo,lit,sample=-1,arr} of batches.values()){
   const mat=lit?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.82,flatShading:false})
   stampMaterial(mat,sample);const m=new T.InstancedMesh(geo,mat,arr.length)

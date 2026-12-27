@@ -317,6 +317,57 @@ function relief9(el,course,link){
 }
 let inspecting6=false,running6=false,last6=''
 function escape6(t){return String(t).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))}
+// W5. Compare the current, paused canvas with the existing credited field photograph.
+// Never write the preview to the passport or request a remote image.
+function compareSceneW5(notes,photo,playing){
+ const trigger=notes.querySelector('#compareW5')
+ if(!trigger)return
+ trigger.onclick=()=>{
+  const dialog=document.createElement('dialog')
+  const name=notes.querySelector('h2').textContent
+  const real=L6('현장 사진','Location photo','現地写真','实景照片')
+  const walk=L6('지금 보는 3D 풍경','Your 3D view','現在の3D風景','当前3D画面')
+  const exit=L6('닫기','Close','閉じる','关闭')
+  const caption=L6('가상 산책로는 사진과 시점이나 지형이 다를 수 있습니다.','The virtual trail may differ in viewpoint and terrain.','仮想コースは写真と視点や地形が異なる場合があります。','虚拟步道与照片的视角或地形可能不同。')
+  dialog.setAttribute('aria-label',name+' · '+real)
+  dialog.className='viewW5'
+  dialog.innerHTML='<style>.viewW5{box-sizing:border-box;position:fixed;inset:0;margin:auto;background:#0a2325;color:#eff6f3;border:1px solid #638283;padding:clamp(12px,2.5vw,26px);border-radius:18px;width:min(95vw,1140px);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;font:14px/1.45 system-ui,sans-serif;touch-action:pan-y pinch-zoom;text-align:left;pointer-events:auto}.viewW5::backdrop{background:#041112e8}.viewW5 header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(16px,2vw,23px);font-weight:700}.viewW5 button{min-width:46px;min-height:44px;background:#224247;color:#fff;border-radius:30px;cursor:pointer;font-size:22px}.viewW5 .pair{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}.viewW5 figure{margin:0;min-width:0}.viewW5 figcaption{font-weight:650;color:#cdf2a1;margin:12px 0 6px}.viewW5 figure>*:last-child{display:block;position:static;width:100%;height:var(--vh5,58vh);object-fit:contain;background:#061819;border-radius:8px;pointer-events:auto}.viewW5 .source6{overflow-wrap:anywhere;font-size:12px;margin-top:10px}.viewW5 a{color:#bfdfde;text-decoration:underline}.viewW5 p{margin:12px 0 0;color:#d4e5e7}@media(max-width:690px) and (orientation:portrait){.viewW5.dual{--vh5:27dvh}}@media(max-height:480px) and (orientation:landscape){.viewW5.dual .pair{grid-template-columns:1fr 1fr}.viewW5{--vh5:46dvh}}</style>'+
+    '<header><span>'+escape6(name)+'</span><button type="button" autofocus aria-label="'+exit+'">×</button></header><div class="pair"><figure><figcaption>'+real+'</figcaption><img alt="'+escape6(photo.place)+'" src="./'+escape6(photo.file)+'"></figure></div>'
+  const img=dialog.querySelector('img')
+  img.onerror=()=>{img.alt=L6('사진을 불러오지 못했습니다.','Photo unavailable.','写真を読み込めません。','照片无法加载。')}
+  let view
+  if(playing&&cv.width&&cv.height&&!lost8){
+   try{
+    view=document.createElement('canvas')
+    const scale=Math.min(1,1024/Math.max(cv.width,cv.height))
+    const w=view.width=Math.max(1,Math.round(cv.width*scale)),h=view.height=Math.max(1,Math.round(cv.height*scale))
+    const pen=view.getContext('2d')
+    const bg=pen.createLinearGradient(0,0,0,h)
+    pen.filter=skyLayer?.style.filter||'none'
+    grad.forEach((k,n)=>bg.addColorStop(n*.33,k));pen.fillStyle=bg;pen.fillRect(0,0,w,h)
+    if(skyLayer?._sky){
+     const skyPic=skyLayer._sky,H=h*1.18,W=H*skyPic.width/skyPic.height
+     const angle=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
+     const u=(w-W)*(.5+angle.y*.22),v=(h-H)*(.5-angle.x*1.6)
+     if(W>0&&Number.isFinite(W))for(let xx=u%W-W;xx<w;xx+=W)for(let yy=v%H-H;yy<h;yy+=H)pen.drawImage(skyPic,xx,yy,W,H)
+    }
+    pen.filter=cv.style.filter||'none';pen.drawImage(cv,0,0,w,h)
+    view.setAttribute('role','img');view.setAttribute('aria-label',name+' · '+walk)
+    const fig=document.createElement('figure')
+    fig.innerHTML='<figcaption>'+walk+'</figcaption>'
+    fig.appendChild(view);dialog.querySelector('.pair').appendChild(fig)
+    dialog.classList.add('dual')
+    const line=document.createElement('p');line.textContent=caption;dialog.appendChild(line)
+   }catch{view=null}
+   if(!view){const msg=document.createElement('p');msg.textContent=L6('3D 장면을 표시할 수 없습니다.','3D view unavailable.','3D風景を表示できません。','3D画面不可用。');dialog.appendChild(msg)}
+  }
+  dialog.appendChild(notes.querySelector('.source6').cloneNode(true))
+  dialog.querySelector('button').onclick=()=>dialog.close()
+  dialog.onclose=()=>{if(view){view.width=0;view.height=0}dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true})}
+  document.body.appendChild(dialog)
+  dialog.showModal()
+ }
+}
 function fieldPanel6(course,playing=false){
  if(inspecting6||running6)return
  const el=document.createElement('dialog'),q=s=>el.querySelector(s),close=()=>el.close()
@@ -327,7 +378,8 @@ function fieldPanel6(course,playing=false){
  const photo=photos6[course]||photos6.find((p,j)=>p&&capital6&&Math.floor(j/3)===route6)
  const terrain=field6[course]
  const link=(src,txt)=>'<a target="_blank" rel="noopener noreferrer" href="'+escape6(src)+'">'+escape6(txt)+'</a>'
- const credit=photo?'<img alt="'+escape6(photo.place)+'" src="./'+photo.file+'"><div class="source6">'+link(photo.url,photo.name)+' · '+escape6(photo.author)+' · '+link(photo.licenseUrl,photo.license)+' · Wikimedia Commons</div>':''
+ const viewW5=playing?L6('현장 사진과 비교','Compare with location photo','現地写真と比較','与实景对比'):L6('사진 크게 보기','Enlarge photo','写真を拡大','放大照片')
+ const credit=photo?'<img alt="'+escape6(photo.place)+'" src="./'+photo.file+'"><button type="button" id="compareW5" style="display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin:6px 0;border:1px solid #578985;border-radius:12px;background:#1a4545;color:#e8ffeb;font-size:14px;font-weight:650">↗　'+viewW5+'</button><div class="source6">'+link(photo.url,photo.name)+' · '+escape6(photo.author)+' · '+link(photo.licenseUrl,photo.license)+' · Wikimedia Commons</div>':''
  el.innerHTML='<div class="heading6"><div><small>KOREA WALKS  /  FIELD NOTES</small><h2>'+escape6(li?D.places[course].name:photo?.place||terrain.name)+'</h2></div><button id="close6" aria-label="'+L6('닫기','Close','閉じる','关闭')+'">×</button></div>'+credit+
  '<div class="data6"><b>'+L6('지형','Relief','地形','地形')+' · '+escape6(terrain.name)+'</b><span>'+terrain.lat.toFixed(3)+'° N　'+terrain.lon.toFixed(3)+'° E</span></div>'+
  '<div id="relief6"></div><p>'+L6('30 m 간격으로 본 지표입니다. 나무와 건물이 포함되며 화면의 높이는 과장했습니다. 산책길은 가상 코스입니다.','30 m surface grid including trees and buildings. Heights are exaggerated. Fictional trail.','樹木や建物を含む30 m間隔の表層です。高さを強調した仮想コースです。','30 米间隔的地表包含树木与建筑。高度已夸大，步道为虚构。')+'</p>'+
@@ -336,6 +388,7 @@ function fieldPanel6(course,playing=false){
  el.onclose=()=>{inspecting6=false;el.remove();dirty=true}
  document.body.appendChild(el)
  setup8(el,playing,course)
+ if(photo)compareSceneW5(el,photo,playing)
  q('#close6').onclick=close
  if(!playing)q('#run6').onclick=()=>{close();requestAnimationFrame(()=>bench6(course))}
  el.showModal()
@@ -443,6 +496,10 @@ function bench6(course,runs=1){
  const size=cv.width+' × '+cv.height
  let started=null,seconds=-1,pass=0
  const history=[],startTime=performance.now(),wallStart=Date.now()
+ const inLabW5=typeof location!=='undefined'&&location.pathname?.includes('/lab25/')
+ const attemptId=String(wallStart)+'-'+(Math.random().toString(36).slice(2,14)||'0')
+ const attemptW5=(capital6?'seoul':D.slug)+'.'+course+'.'+runs
+ if(inLabW5)try{localStorage.setItem('attempt25.'+attemptW5,attemptId)}catch{}
  let firstFrame=null,previous=null,frameCount=0,maxIntervalMs=0,slowCount=0
  const currentSize=()=>cv.width+' × '+cv.height
  const ratio=devicePixelRatio,quality=budget.tier
@@ -478,13 +535,21 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={meter:'KW-M1',whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
+   report8={meter:'KW-M1',webPatch:'W5',attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
     navigationMs:performance.getEntriesByType?.('navigation')[0]?.domContentLoadedEventEnd||null}
-   try{if(location.pathname.includes('/lab25/'))localStorage.setItem('lab25.'+report8.region+'.'+course+'.'+runs,JSON.stringify(report8))}catch{}
+   let savedW5=!inLabW5
+   if(inLabW5)try{
+    // A newer attempt in another tab must take precedence.
+    if(localStorage.getItem('attempt25.'+attemptW5)===attemptId){
+     localStorage.setItem('lab25.'+attemptW5,JSON.stringify(report8))
+     savedW5=true
+    }
+   }catch{}
    lastKey7=key;last6=format7(r,course,size)
+   if(!savedW5)last6+='\n'+L6('시험실에 저장되지 않았습니다. 결과 저장 버튼으로 보관하세요.','Lab copy not saved. Use Save JSON.','保存できませんでした。JSONを保存してください。','未自动保存，请手动保存结果。')
    last6+='\n'+loadTextM1(report8.startup)
    if(whole.fps!=null)last6+='\n'+L6('준비 구간 포함','Including warm-up','準備時間込み','含预热阶段')+' '+whole.fps.toFixed(1)+' FPS'
    if(!complete)last6+='\n'+L6('판정 보류 · 다시 측정하세요.','Inconclusive · please retest.','判定保留 · 再測定してください。','暂不判定，请重新测量。')
