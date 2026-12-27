@@ -51,14 +51,12 @@ const glyphs={
  moon:'M20.5 14.5A9 9 0 119.5 3.4a8.5 8.5 0 0011 11.1zM16 4v5M13.5 6.5h5'
 }
 function symbol4(id){return '<svg aria-hidden="true" class="sym" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none"><path d="'+glyphs[id]+'"/></svg>'}
-let lensZoom=1,lensOpen=false,beforeEye=false
+let lensZoom=1,lensOpen=false
 function toggleLens(){
  if(mode!=='walk')return
  if(go)pause()
  release();moving=false;stepRate=0
  lensOpen=!lensOpen
- if(lensOpen){beforeEye=firstView;firstView=true}
- else firstView=beforeEye
  ui.className=lensOpen?'walk scenic':'walk';coins.forEach((o,n)=>o.visible=!lensOpen&&!taken[n])
  lensZoom=1;$('#glass').textContent='1×';dirty=true
 }
@@ -84,7 +82,7 @@ function postcard(){
 function menu(idx=i){
  lensOpen=false;lensZoom=1
  mode='menu';i=idx;go=false;hold=0;keys={};taken=[false,false,false];dirty=true;ui.className='menu';cv.style.visibility='hidden';if(skyLayer)skyLayer.style.display='none'
- ui.innerHTML='<div class="panorama" style="background-position:'+(photos6[i]?50:focusX[i])+'% center;background-image:url(./'+cover6(i)+')" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+languageMenu8()+''+button('regions',symbol4('regions')+L6("전국 여행","Korea","全国","全国"))+button('album',symbol4('album')+L6("여권 ","Pass ","旅券 ","护照 ")+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+L6(" 한 바퀴</h1><p>"," Walks</h1><p>","散歩</h1><p>","漫游</h1><p>")+D.tag+'</p><div class="caption4">'+symbol4('pin')+D.places[i].name+'<i></i><span class="sub8">'+D.places[i].en+'</span></div></article><footer ><button id="field6">'+(photos6[i]?L6("현장 사진 · 지형","Photo & terrain","写真と地形","实景与地形"):L6("AI 표지 · 지형","Art & terrain","表紙と地形","封面与地形"))+'</button><button id="quality5"></button><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+symbol4(['sun','dusk','moon'][n])+(pics[n]?'✓ ':'')+times()[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play',L6("3D로 걷기","Walk in 3D","3Dで歩く","3D 漫步")+symbol4('play'),'gold')+'</footer>'
+ ui.innerHTML='<div class="panorama" style="background-position:'+(photos6[i]?50:focusX[i])+'% center;background-image:url(./'+cover6(i)+')" aria-hidden="true"></div><header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.6"/><path d="M6 26 16 11l6 9 4-6 9 13H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="9" r="2" fill="currentColor"/></svg> PLOMUS</div><nav>'+languageMenu8()+''+button('regions',symbol4('regions')+L6("전국 여행","Korea","全国","全国"))+button('album',symbol4('album')+L6("여권 ","Pass ","旅券 ","护照 ")+count()+'/3')+'</nav></header><article><small>KOREA WALKS　·　'+D.en+'</small><h1>'+D.name+L6(" 한 바퀴</h1><p>"," Walks</h1><p>","散歩</h1><p>","漫游</h1><p>")+D.tag+'</p><div class="caption4">'+symbol4('pin')+D.places[i].name+'<i></i><span class="sub8">'+D.places[i].en+'</span></div></article><footer ><button id="field6">'+(photos6[i]?L6("현장 사진 · 지형","Photo & terrain","写真と地形","实景与地形"):L6("AI 표지 · 지형","Art & terrain","表紙と地形","封面与地形"))+'</button><button id="quality5"></button><div class="rail">'+D.places.map((p,n)=>button('course'+n,'<small>'+symbol4(['sun','dusk','moon'][n])+(pics[n]?'✓ ':'')+times()[n]+'</small>'+p.name,n===i?'selected':'')).join('')+'</div>'+button('play',L6("1인칭으로 걷기","First-person walk","一人称で歩く","第一人称漫步")+symbol4('play'),'gold')+'</footer>'
  D.places.forEach((p,n)=>{const b=$('#course'+n);b.style.setProperty?.('--photo','url(./'+cover6(n)+')');b.setAttribute?.('aria-pressed',String(i===n));bind('course'+n,()=>menu(n))});bind('play',play);bind('album',album);bind('regions',directory);bind('field6',()=>fieldPanel6(i));qualityControl($('#quality5'),li);$('#lang8').onchange=e=>selectLocale8(e.target.value,true)
 }
 function directory(){
@@ -99,20 +97,46 @@ function album(){
 }
 let joystick=[0,0],pan=null,guide=false,stepCount=0
 const activeButton=(id,v)=>{const b=$('#'+id);if(b)b.setAttribute?.('aria-pressed',String(v))}
+// Reduce motion applies to walking, rides and the performance test.
+const steadyKey22='plomus.walks.steady'
+let steady22=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+try{const v=localStorage.getItem(steadyKey22);if(v==='1'||v==='0')steady22=v==='1'}catch{}
+function motionLabel22(){return steady22?L6('고정','Still','固定','稳定'):L6('걸음','Step','歩行','步行')}
+function describe22(){
+ const b=$('#switch')
+ b.textContent=motionLabel22()
+ b.title=L6('시선 흔들림 줄이기 · V','Reduce camera motion · V','揺れを抑える · V','减少晃动 · V')
+ b.setAttribute?.('aria-label',b.title)
+ activeButton('switch',steady22)
+}
 function viewpoint(){
- firstView=!firstView;viewPitch=viewYaw=0;dirty=true
- $('#switch').textContent=firstView?L6("3인칭","3rd","三人称","第三人称"):L6("1인칭","1st","一人称","第一人称")
- activeButton('switch',firstView)
+ steady22=!steady22;dirty=true
+ try{localStorage.setItem(steadyKey22,steady22?'1':'0')}catch{}
+ describe22()
+}
+// Relative bearing to the next uncollected gem. During free look it stays
+// aligned with the camera, including when looking back at the starting point.
+function bearing22(){
+ const cue=$('#cue')
+ if(travel<1.7||!cue)return
+ const next=coins.find((o,k)=>!taken[k]&&o.position.z<=z+.55)
+ if(!next){cue.style.display='none';return}
+ const a=next.position.x-curve(z)-x,b=z-next.position.z
+ const yaw=viewYaw+Math.atan2(curve(z+2)-curve(z-2),4)*.78
+ const angle=Math.atan2(a,b)+yaw
+ const label='◇  '+['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8]+'  '+Math.ceil(Math.hypot(a,b))+' m'
+ if(cue.textContent!==label){cue.textContent=label;cue.style.display='block';cue.style.pointerEvents='none'}
 }
 function release(){joystick=[0,0];keys={};pan=null;hold=0;if($('#stickDot'))$('#stickDot').style.transform='none'}
 function play(){
+ beginWalk21(i)
  lensOpen=false;lensZoom=1
  mode='walk';scene(i);seals8.seal(i);cv.style.visibility='visible';ui.className='walk';taken=[false,false,false];release()
  go=false;x=0;z=56;miss=false;dirty=true;stepCount=0
- ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times()[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',firstView?L6("3인칭","3rd","三人称","第三人称"):L6("1인칭","1st","一人称","第一人称"))+L6("<button id=\"lens\" aria-label=\"풍경 촬영\" title=\"풍경 촬영\">","<button id=\"lens\" aria-label=\"Photo mode\" title=\"Photo mode\">","<button id=\"lens\" aria-label=\"撮影モード\" title=\"撮影モード\">","<button id=\"lens\" aria-label=\"拍照模式\" title=\"拍照模式\">")+symbol4('lens')+L6("</button><button id=\"home\" aria-label=\"홈\" title=\"홈\">","</button><button id=\"home\" aria-label=\"Home\" title=\"Home\">","</button><button id=\"home\" aria-label=\"ホーム\" title=\"ホーム\">","</button><button id=\"home\" aria-label=\"首页\" title=\"首页\">")+symbol4('home')+'</button>'+L6("</div></header><button class=\"peek6\" id=\"peek6\">현장 자료</button><aside id=\"cue\" role=\"status\">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"방향 조작\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">Field notes</button><aside id=\"cue\" role=\"status\">Move with the stick · Drag to look</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"Move\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">現地資料</button><aside id=\"cue\" role=\"status\">左の円で移動 · ドラッグで視点変更</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"移動\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">实景资料</button><aside id=\"cue\" role=\"status\">左侧摇杆移动 · 拖动环视</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"移动\"><div id=\"stickDot\"></div></div><div class=\"actions\">")+button('orient',symbol4('orient')+L6("정면","Center","正面","正面"))+button('pause',L6("자동 걷기","Auto walk","自動歩行","自动行走"))+L6("</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"촬영 끝내기\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"Exit camera\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"撮影終了\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"退出拍照\">")+symbol4('closeLens')+'</button><span>'+site.name+'</span><div>'+button('glass','1×')+L6("<button id=\"shutter4\" aria-label=\"풍경 사진 저장\"></button><b>사진 저장</b></div></div>","<button id=\"shutter4\" aria-label=\"Save view\"></button><b>Save</b></div></div>","<button id=\"shutter4\" aria-label=\"風景を保存\"></button><b>保存</b></div></div>","<button id=\"shutter4\" aria-label=\"保存风景照\"></button><b>保存</b></div></div>")
+ ui.innerHTML='<header><div class="progress"><small>'+D.name+' · '+times()[i]+'</small><strong>'+site.name+'</strong><progress value="0" max="43"></progress><div id="metres"></div></div><div class="modeBar">'+button('switch',motionLabel22())+L6("<button id=\"lens\" aria-label=\"풍경 촬영\" title=\"풍경 촬영\">","<button id=\"lens\" aria-label=\"Photo mode\" title=\"Photo mode\">","<button id=\"lens\" aria-label=\"撮影モード\" title=\"撮影モード\">","<button id=\"lens\" aria-label=\"拍照模式\" title=\"拍照模式\">")+symbol4('lens')+L6("</button><button id=\"home\" aria-label=\"홈\" title=\"홈\">","</button><button id=\"home\" aria-label=\"Home\" title=\"Home\">","</button><button id=\"home\" aria-label=\"ホーム\" title=\"ホーム\">","</button><button id=\"home\" aria-label=\"首页\" title=\"首页\">")+symbol4('home')+'</button>'+L6("</div></header><button class=\"peek6\" id=\"peek6\">현장 자료</button><aside id=\"cue\" role=\"status\">왼쪽 원으로 이동 · 화면을 끌어 둘러보기</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"방향 조작\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">Field notes</button><aside id=\"cue\" role=\"status\">Move with the stick · Drag to look</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"Move\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">現地資料</button><aside id=\"cue\" role=\"status\">左の円で移動 · ドラッグで視点変更</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"移動\"><div id=\"stickDot\"></div></div><div class=\"actions\">","</div></header><button class=\"peek6\" id=\"peek6\">实景资料</button><aside id=\"cue\" role=\"status\">左侧摇杆移动 · 拖动环视</aside><footer><div id=\"stick\" role=\"group\" aria-label=\"移动\"><div id=\"stickDot\"></div></div><div class=\"actions\">")+button('orient',symbol4('orient')+L6("정면","Center","正面","正面"))+button('pause',L6("자동 걷기","Auto walk","自動歩行","自动行走"))+L6("</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"촬영 끝내기\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"Exit camera\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"撮影終了\">","</div></footer><div class=\"lens4\"><button id=\"closeLens\" aria-label=\"退出拍照\">")+symbol4('closeLens')+'</button><span>'+site.name+'</span><div>'+button('glass','1×')+L6("<button id=\"shutter4\" aria-label=\"풍경 사진 저장\"></button><b>사진 저장</b></div></div>","<button id=\"shutter4\" aria-label=\"Save view\"></button><b>Save</b></div></div>","<button id=\"shutter4\" aria-label=\"風景を保存\"></button><b>保存</b></div></div>","<button id=\"shutter4\" aria-label=\"保存风景照\"></button><b>保存</b></div></div>")
  bind('peek6',()=>{if(go)pause();release();fieldPanel6(i,true)});bind('lens',toggleLens);bind('closeLens',toggleLens);bind('shutter4',postcard)
  bind('glass',()=>{lensZoom=lensZoom===1?1.5:lensZoom===1.5?2:1;$('#glass').textContent=lensZoom+'×';dirty=true})
- bind('switch',viewpoint);bind('home',()=>menu());bind('pause',pause)
+ describe22();bind('switch',viewpoint);bind('home',()=>menu());bind('pause',pause)
  bind('orient',()=>{viewPitch=viewYaw=0;dirty=true})
  const pad=$('#stick')
  function updatePad(e){
@@ -128,7 +152,7 @@ function play(){
 }
 function pause(){
  go=!go;$('#pause').textContent=go?L6("멈춤","Stop","停止","停止"):L6("자동 걷기","Auto walk","自動歩行","自动行走");activeButton('pause',go);dirty=true
- if(go){viewYaw=viewPitch=0}
+ if(go){viewPitch=0}
 }
 ui.onpointerdown=e=>{
  if(!['walk','camera'].includes(mode)||e.target.closest('button,#stick,#pop'))return
@@ -136,9 +160,9 @@ ui.onpointerdown=e=>{
 }
 ui.onpointermove=e=>{
  if(!pan||pan[0]!==e.pointerId)return
- viewYaw=pan[3]+(e.clientX-pan[1])*.006
- viewPitch=clamp3(pan[4]+(e.clientY-pan[2])*.004,-.55,.64)
- if(mode==='camera')viewYaw=clamp3(viewYaw,-.6,.6)
+ viewYaw=pan[3]+(e.clientX-pan[1])*(Math.min(.008,2.65/innerWidth)/lensZoom)
+ viewPitch=clamp3(pan[4]+(e.clientY-pan[2])*Math.min(.006,2.15/innerHeight)/lensZoom,-1.08,1.08)
+ if(mode==='camera')viewYaw=clamp3(viewYaw,-1.45,1.45)
  dirty=true
 }
 ui.onlostpointercapture=e=>{if(pan?.[0]===e.pointerId)pan=null}
@@ -161,8 +185,6 @@ function stepWalk(dt){
  moving=d>.00001
  if(moving){
   travel+=d;walkPhase+=d*2*pi*(1+.5*Math.abs(grade9))/1.54
-  const angle=Math.atan2(-dx,-dz)
-  headingNow+=Math.atan2(Math.sin(angle-headingNow),Math.cos(angle-headingNow))*Math.min(1,dt*14)
  }
  const old=stepRate
  stepRate=clamp3(stepRate+(moving?1:-1)*dt*8,0,1)
@@ -175,11 +197,11 @@ function stepWalk(dt){
  const count=taken.filter(Boolean).length
  const metres=$('#metres'),distance=Math.ceil(z-13),key7=distance*4+count
  if(metres.last7!==key7){metres.last7=key7;metres.innerHTML='<span>'+Math.ceil(z-13)+L6(" m</span><span class=\"gems\">보석 "," m</span><span class=\"gems\">Gems "," m</span><span class=\"gems\">宝石 "," m</span><span class=\"gems\">宝石 ")+count+'/3</span>'}
- $('#cue').style.display=travel>2?'none':'block'
+ bearing22()
  if(z<=13)cameraMode()
 }
 function cameraMode(){
- mode='camera';release();viewYaw=viewPitch=0;go=false;hold=0;keys={};dirty=true;phase=-1.57
+ mode='camera';release();viewYaw=viewPitch=stepRate=0;go=false;hold=0;keys={};dirty=true;phase=-1.57
  $('footer').innerHTML=L6("<div id=\"message\">화면을 끌어 구도 조정 · 노란 칸에서 촬영</div><div class=\"meter\"><b></b><i id=\"needle\"></i></div>","<div id=\"message\">Drag to frame · Shoot in the yellow zone</div><div class=\"meter\"><b></b><i id=\"needle\"></i></div>","<div id=\"message\">ドラッグで構図調整 · 黄色の枠で撮影</div><div class=\"meter\"><b></b><i id=\"needle\"></i></div>","<div id=\"message\">拖动构图 · 在黄色区域拍照</div><div class=\"meter\"><b></b><i id=\"needle\"></i></div>")+button('snap',L6("사진 찍기","Take photo","撮影","拍照"),'gold')
  bind('snap',snap)
 }
@@ -187,7 +209,7 @@ function snap(){
  if(Math.abs(Math.sin(phase))>.38){$('#message').textContent=L6("한 번 더! 노란 칸에서 눌러 보세요","Try again in the yellow zone","黄色の枠でもう一度！","请在黄色区域再试一次");return}
  mode='quiz';stars=1+Number(taken.some(Boolean))+Number(taken.every(Boolean))
  const p=D.places[i]
- render(clock,false,true,0,14,false)
+ render(clock,false,true,x,z,false)
  const c=document.createElement('canvas'),q=c.getContext('2d')
  c.width=720;c.height=540
  const w=Math.min(cv.width,cv.height*1.5),h=w/1.5
@@ -211,6 +233,10 @@ function snap(){
 function tick(dt,t){if(lost8||inspecting6||running6)return;
  clock+=dt;moving=false
  if(mode==='walk')stepWalk(dt)
+ if(mode==='camera'&&(keys.KeyQ||keys.KeyE||keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown)){
+  viewYaw=clamp3(viewYaw+dt*((keys.KeyQ||keys.ArrowLeft?1:0)-(keys.KeyE||keys.ArrowRight?1:0)),-1.45,1.45)
+  viewPitch=clamp3(viewPitch+dt*((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0)),-1.08,1.08);dirty=true
+ }
   if(mode==='camera'){phase+=dt*2;$('#needle').style.left=(50+Math.sin(phase)*49)+'%'}
  if(mode==='menu')return
  if(dirty||(gl&&mode==="walk"&&!lensOpen&&t-lastDraw>55&&!document.getElementById("pop"))||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0?40:32))){
@@ -355,6 +381,6 @@ const seals8=(()=>{
  return {link,open,seal,update,display,receive}
 })()
 
-readSurfaces();menu(0);requestAnimationFrame(loop)
+readSurfaces();menu(0);menuReady21();requestAnimationFrame(loop)
 
 seals8.receive()

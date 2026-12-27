@@ -126,7 +126,7 @@ function fieldPanel6(course,playing=false){
 // Only the interval between actual animation callbacks is reported as FPS.
 // A WebGL render call submits commands, it does not time GPU completion.
 let lastKey7='',serial7=0
-function testKey7(course){return [course,budget.mode,innerWidth,innerHeight,...climate8].join('/')}
+function testKey7(course){return [course,budget.mode,innerWidth,innerHeight,steady22,...climate8].join('/')}
 function analyse7(samples){
  const p=(data,q)=>data.slice().sort((a,b)=>a-b)[Math.ceil(data.length*q)-1]
  const elapsed=[],cost=[],outside=[]
@@ -147,12 +147,32 @@ function format7(r,course,size){
  const line3=L6('중앙값  처리 ','Median  CPU ','中央値  処理 ','中位数  处理 ')+r.draw.toFixed(1)+' ms  ·  '+L6('그 외 ','Other ','その他 ','其他 ')+r.gap.toFixed(1)+' ms'
  return [line1,line2,line3,r.sparse?L6('측정 간격이 불안정합니다. 화면을 켜 둔 채 다시 측정하세요.','Irregular timing. Keep the tab active and retest.','測定が不安定です。画面を開いたまま再測定してください。','间隔不稳定，请保持页面开启并重试。'):''].filter(Boolean).join('\n')
 }
+// Navigation and click-to-render are distinct. A cached resource may report 0.
+// No network collection. A user can explicitly save the JSON locally.
+const timing21={menuMs:null,firstWalkMs:null,firstCourse:null,requested:null,initialBytes:null,cachedOrUnknown:null}
+function menuReady21(){
+ if(typeof performance==='undefined'||document.hidden)return
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(document.hidden||!performance.getEntriesByType)return
+  timing21.menuMs=Math.round(performance.now())
+  const entries=['navigation','resource'].flatMap(name=>performance.getEntriesByType(name)||[])
+  if(entries.length&&entries.every(e=>Number.isFinite(e.transferSize))){
+   timing21.initialBytes=entries.reduce((n,e)=>n+e.transferSize,0)
+   timing21.cachedOrUnknown=entries.filter(e=>!e.transferSize).length
+  }
+ }))
+}
+function beginWalk21(course){
+ if(timing21.firstWalkMs==null&&typeof performance!=='undefined'&&!document.hidden){
+  timing21.requested=performance.now();timing21.firstCourse=course
+ }
+}
 function bench6(course,runs=1){
  if(running6)return
  running6=true
  const key=testKey7(course),ticket=++serial7
  const panel=document.createElement('div'),samples=[]
- const oldView=capital6?first:firstView
+
  const oldRoute=capital6?route:i
  panel.className='meter6'
  panel.innerHTML='<span>3D · 10 s</span><button aria-label="Stop">×</button>'
@@ -170,16 +190,18 @@ function bench6(course,runs=1){
    running6=false;ui.style.display='';panel.remove()
    document.removeEventListener?.('visibilitychange',stopHidden)
    budget.last=budget.slow=budget.fast=budget.cost=0
-   if(capital6){first=oldView;home(oldRoute)}else{firstView=oldView;menu(oldRoute)}
+   menu(oldRoute)
    if(cancel)return
    const valid=history.filter(Boolean)
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={build:'KW2-30m',validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
+   report8={build:'KW2.2-POV',view:'first-person',steady:steady22,startup:{...timing21,requested:undefined},validRuns:stable.length,complete,atLeast30:complete&&valid.every(a=>a.fps>=30),atLeast60:complete&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality:budget.tier,climate:[...climate8],durationMs:performance.now()-startTime,history,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
     navigationMs:performance.getEntriesByType?.('navigation')[0]?.domContentLoadedEventEnd||null}
    lastKey7=key;last6=format7(r,course,size)
+   if(timing21.menuMs!=null)last6+='\n'+L6('메뉴','Menu','メニュー','菜单')+' '+timing21.menuMs+' ms'
+   if(timing21.firstWalkMs!=null)last6+=' · '+L6('첫 산책 준비','First scene','初回描画','首次绘制')+' '+timing21.firstWalkMs+' ms'
    if(runs>1)last6+='\n'+L6('유효 구간','Valid runs','有効区間','有效次数')+' '+stable.length+'/'+runs+' · '+(stable.length?L6('중앙 구간 표시','Median run','中央の結果','中位结果'):L6('판정 보류','Inconclusive','判定保留','暂不判定'))+'\n'+history.slice(-3).map(a=>a?a.fps.toFixed(1):'—').join(' / ')+' FPS'
 
    if(complete&&r&&budget.mode===0&&budget.tier>0&&r.fps<(gl?28:23)&&(gl||r.draw>=24)){
@@ -197,15 +219,19 @@ function bench6(course,runs=1){
    started??=t
    const s=(t-started)*.001
    if(s>=10){
-    history.push(analyse7(samples));samples.length=0
+    const segment=analyse7(samples)
+    if(segment){
+     segment.spanMs=samples[samples.length-1].begin-samples[0].begin
+     if(segment.spanMs<8500||s>10.5)segment.sparse=true
+    }
+    history.push(segment);samples.length=0
     if(++pass===runs){finish(false);return}
     started=null;requestAnimationFrame(measureFrame);return
    }
    const next=Math.ceil(10-s)
    if(seconds!==next){seconds=next;panel.querySelector('span').textContent=(gl?'WebGL 2':'CPU')+' · '+(pass+1)+'/'+runs+' · '+next+' s'}
    const begin=performance.now()
-   if(capital6){first=s>=5;elapsed=s;step=s*6;walking=true;pz=end+span*(1-s*.087);px=0;camera();draw()}
-   else{firstView=s>=5;walkPhase=s*6;stepRate=1;render(s,false,false,0,55-s*3.76,true)}
+   walkPhase=s*6;stepRate=1;render(s,false,false,0,55-s*3.76,true)
    if(s>=1)samples.push({begin,draw:performance.now()-begin})
    requestAnimationFrame(measureFrame)
  }
@@ -255,34 +281,88 @@ function indexBatch8(m){
  m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage)
 }
 const view8=new T.Frustum(),pv8=new T.Matrix4()
+// Mobile: keep the same slot for each visible instance until it leaves the view.
+// The source buffers are immutable. Shadow passes restore the original ordering.
 function reduce8(world,camera,full){
  camera.updateMatrixWorld()
  view8.setFromProjectionMatrix(pv8.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
- let total=0,shown=0
+ let total=0,shown=0,uploadBytes=0
  const threshold=budget.tier===2?0:(budget.tier===0?1.7:.62)**2/(cv.height*camera.projectionMatrix.elements[5])**2
  for(const m of world.children){
   const d=m.userData.fixed8
   if(!d)continue
-  const {spheres,indices,transforms,colors}=d
-  let n=0,changed=false
-  for(let j=0;j<spheres.length;j++){
-   const s=spheres[j]
-   if(!full&&(!view8.intersectsSphere(s)||s.radius*s.radius<threshold*s.center.distanceToSquared(camera.position)))continue
-   if(indices[n]!==j){
-    indices[n]=j;changed=true
-    for(let i=0;i<16;i++)m.instanceMatrix.array[n*16+i]=transforms[j*16+i]
-    for(let i=0;i<3;i++)m.instanceColor.array[n*3+i]=colors[j*3+i]
-   }
-   n++
+  const {spheres,indices,transforms,colors}=d,len=spheres.length
+  const slot=d.slot??=indices.slice(),pending=d.pending??=new Int32Array(len)
+  let n=m.count,added=0,lo=len,hi=-1
+  function write(at,j){
+   slot[j]=at;indices[at]=j
+   for(let k=0;k<16;k++)m.instanceMatrix.array[at*16+k]=transforms[j*16+k]
+   for(let k=0;k<3;k++)m.instanceColor.array[at*3+k]=colors[j*3+k]
+   lo=Math.min(lo,at);hi=Math.max(hi,at)
   }
-  if(changed){
+  if(full){
+   for(let j=0;j<len;j++)if(slot[j]!==j)write(j,j)
+   n=len
+  }else{
+   for(let j=0;j<len;j++){
+    const s=spheres[j],at=slot[j]
+    if(view8.intersectsSphere(s)&&s.radius*s.radius>=threshold*s.center.distanceToSquared(camera.position)){
+     if(at<0)pending[added++]=j
+    }else if(at>=0){
+     slot[j]=-1
+     if(at!==--n)write(at,indices[n])
+    }
+   }
+   for(let k=0;k<added;k++)write(n++,pending[k])
+  }
+  if(hi>=0){
    for(const a of [m.instanceMatrix,m.instanceColor]){
-    a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true
+    // Unconsumed ranges can remain if the renderer skipped an entire mesh.
+    const deferred=a.updateRanges.length>0,from=deferred?0:lo,to=deferred?len:hi+1
+    a.clearUpdateRanges();a.addUpdateRange(from*a.itemSize,(to-from)*a.itemSize);a.needsUpdate=true
+    uploadBytes+=(to-from)*a.itemSize*4
    }
   }
-  m.count=n;total+=spheres.length;shown+=n
+  m.count=n;total+=len;shown+=n
  }
- world.userData.stats8={total,shown}
+ world.userData.stats8={total,shown,uploadBytes}
+}
+// Combine small, stationary terrain patches only inside the same spatial cell.
+// Keep individual animated surfaces, instanced objects, water and the DSM intact.
+function groupGround21(world){
+ const groups=new Map()
+ let before=0,saved=0
+ for(const o of world.children){
+  const p=o.userData.surface,g=o.geometry,m=o.material
+  if(p===undefined||p===21||o.userData.terrain6!==undefined||!o.isMesh||!o.visible||
+    m.transparent||!g.index||g.attributes.position.count>1000||!g.boundingSphere||
+    o.position.lengthSq()||o.quaternion.w!==1||o.scale.x!==1||o.scale.y!==1||o.scale.z!==1)continue
+  const c=g.boundingSphere.center
+  const key=[p,m.type,m.roughness,m.metalness,m.flatShading,m.color.getHex(),m.side,m.map?.id,o.receiveShadow,o.castShadow,Math.floor(c.x/16),Math.floor(c.z/16),Object.keys(g.attributes)].join('/')
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(o);before++
+ }
+ for(const items of groups.values()){
+  if(items.length<2)continue
+  const a=items[0],g=new T.BufferGeometry(),count=items.reduce((s,o)=>s+o.geometry.attributes.position.count,0)
+  if(count>65534)continue
+  for(const [key,attribute] of Object.entries(a.geometry.attributes)){
+   const data=new Float32Array(count*attribute.itemSize)
+   let i=0
+   for(const o of items){const v=o.geometry.attributes[key].array;data.set(v,i);i+=v.length}
+   g.setAttribute(key,new T.BufferAttribute(data,attribute.itemSize))
+  }
+  const indices=new Uint16Array(items.reduce((s,o)=>s+o.geometry.index.count,0))
+  let i=0,offset=0
+  for(const o of items){
+   for(const j of o.geometry.index.array)indices[i++]=j+offset
+   offset+=o.geometry.attributes.position.count
+   o.geometry.dispose()
+   if(o!==a){world.remove(o);o.material.dispose();saved++}
+  }
+  g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();a.geometry=g
+ }
+ world.userData.ground21={before,after:before-saved}
 }
 let lost8=false
 function renderer8(canvas){
@@ -314,10 +394,7 @@ function excursion8(course,kind){
  const initial=capital6?route:i
  if(capital6){clean();makeScene(course);document.body.className='play';sky.style.background='linear-gradient('+colors[route][0]+','+colors[route][1]+' 62%)'}else scene(course)
  mode='ride';ui.style.display='none';cv.style.visibility='visible'
- const actor=capital6?hero:player
- actor.visible=false
- if(capital6){star.visible=hoop.visible=false}else coins.forEach(o=>o.visible=false)
- if(sc.userData.guest)sc.userData.guest.visible=false
+ coins.forEach(o=>o.visible=false)
  const ride=new T.Group();sc.add(ride)
  const part=(c,x,y,z,w,h,d,r=0)=>{
   const obj=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c}))
@@ -375,11 +452,11 @@ function excursion8(course,kind){
   if(progress>=1)return stop()
   const z=capital6?end+span*(1-progress):56-42*progress
   const x=capital6?0:curve(z),y=capital6?0:heightAt(z),w=kind===3
-  const ground=kind===2?y+7+7*Math.sin(progress*Math.PI):w?1.18+.07*Math.sin(s*1.9):y+1.57+.016*Math.sin(s*7)
+  const ground=kind===2?y+7+7*Math.sin(progress*Math.PI):w?1.18+(steady22?0:.036*Math.sin(s*1.9)):y+1.57+(steady22?0:.009*Math.sin(s*7))
   cam.position.set(x+(w?8.5:0),ground,z)
   cam.fov=68;cam.zoom=1;cam.aspect=innerWidth/innerHeight
   const yaw=capital6?0:Math.atan2(x-curve(z-2),2)
-  cam.rotation.set(kind===2?-.35:w?-.042:-.12,yaw,w?.022*Math.sin(s*1.4):0,'YXZ')
+  cam.rotation.set(kind===2?-.35:w?-.042:-.12,yaw,w&&!steady22?.012*Math.sin(s*1.4):0,'YXZ')
   ride.position.copy(cam.position);ride.quaternion.copy(cam.quaternion)
   cam.rotation.y+=pan
   cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -462,35 +539,29 @@ function air8(world,camera){
  const n=[96,216,360][budget.tier],speed=[0,.66,8,1.35,1][fx]
  m.position.copy(camera.position)
  for(let j=0;j<n;j++)p.setXYZ(j,((j*37.211)%24)-12+Math.sin(j+t*.9),8-((j*4.2+t*speed)%12),((j*19.854)%26)-13)
- p.needsUpdate=true;g.setDrawRange(0,n)
+ p.clearUpdateRanges();p.addUpdateRange(0,n*3);p.needsUpdate=true;g.setDrawRange(0,n)
 }
-// A pass-by hiker walks alongside the path at a fixed pace, turns back and
-// stops for a moment at each viewpoint. Keep the lightest devices clear.
-function visitor8(world,viewer,t,near,far,visible){
- let npc=world.userData.guest
- if(!gl||budget.tier===0||!visible){if(npc)npc.visible=false;return}
- const length=far-near,period=length/1.22+3,cycle=t%(period*2)
- const forward=cycle<period,u=cycle%period,delta=Math.min(u*1.22,length),z=forward?near+delta:far-delta
- const x=capital6?2.96:curve(z)+2.37
- if(Math.abs(z-viewer)>18||Math.abs(z-viewer)<1.35){if(npc)npc.visible=false;return}
- if(!npc){
-  npc=world.userData.guest=expeditionWalker(world,[0x237888,0xfaba6b,0x68422e])
-  npc.scale.setScalar(.94)
- }
- npc.visible=true;npc.position.set(x,capital6?.01:heightAt(z)+.02,z)
- const slope=capital6?0:(heightAt(z-.5)-heightAt(z+.5))
- npc.rotation.y=(forward?Math.PI:0)+(capital6?0:Math.atan(curve(z+.5)-curve(z-.5)))+Math.PI*Math.min(1,Math.max(0,u-period+1))
- npc.userData.stride(delta*4.32,Math.min(1,(length-delta)*4),forward?-slope:slope)
-}
-
 function drawWithBudget(world,camera,drawScene){
  if(lost8)return
  if(budget.rescale){budget.rescale=false;resize()}
  const start=typeof performance==='undefined'?0:performance.now()
  if(world===sc)air8(world,camera)
  prepareSurfaces(world,camera)
- if(gl&&world===sc)reduce8(world,camera,gl.shadowMap.needsUpdate)
+ if(gl&&world===sc){
+  camera.updateMatrixWorld()
+  const stamp=world.userData.view22??={view:new T.Matrix4(),projection:new T.Matrix4()}
+  const full=gl.shadowMap.needsUpdate
+  if(full||!stamp.valid||stamp.tier!==budget.tier||stamp.height!==cv.height||
+     !stamp.view.equals(camera.matrixWorld)||!stamp.projection.equals(camera.projectionMatrix)){
+   reduce8(world,camera,full)
+   stamp.valid=!full;stamp.view.copy(camera.matrixWorld);stamp.projection.copy(camera.projectionMatrix)
+   stamp.tier=budget.tier;stamp.height=cv.height
+  }
+ }
  drawScene()
+ if(world===sc&&mode==='walk'&&timing21.requested!=null&&!running6){
+  timing21.firstWalkMs=Math.round(performance.now()-timing21.requested);timing21.requested=null
+ }
  if(start)sampleBudget(start,performance.now()-start)
 }
 function qualityControl(button,languageIndex=0){
@@ -557,7 +628,28 @@ function stampMaterial(m,index){
  m.roughness=[.78,.66,.93,.93,.84,.83,.82,.65,.58,.94,.23,.21,.6,.82,.58,.95][index]
  if(m.isMeshStandardMaterial){
   m.metalness=index===10?.27:index===11?.16:0
-  if(index!==10){m.bumpMap=tex;m.bumpScale=[.024,.014,.032,.018,.088,.095,.033,.012,.04,.013,0,.08,.004,.002,.003,.022][index]}
+  if(index!==10&&(budget.tier>0||index===11)){m.bumpMap=tex;m.bumpScale=[.024,.014,.032,.018,.088,.095,.033,.012,.04,.013,0,.08,.004,.002,.003,.022][index]}
+  // Preserve porous stone and timber grain under glancing light. A single
+  // shared linear-space texture is derived per material, never per object.
+  if(budget.tier>0&&[0,1,4,5,6,7,8].includes(index)){
+   if(!tex.userData.micro22){
+    const luminance=surfaceTiles[index].levels[0],data=new Uint8Array(128*128)
+    for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+     const i=y*512+2*x
+     const value=(luminance[i]+luminance[i+1]+luminance[i+256]+luminance[i+257])*.25
+     data[y*128+x]=Math.min(255,Math.max(110,218+(135-value)*.86))
+    }
+    // Three uses the green channel for roughness, so supply RG data.
+    const rg=new Uint8Array(data.length*2)
+    for(let i=0;i<data.length;i++)rg[2*i+1]=data[i]
+    const rough=new T.DataTexture(rg,128,128,T.RGFormat)
+    rough.flipY=true;rough.wrapS=rough.wrapT=T.RepeatWrapping;rough.generateMipmaps=true
+    rough.minFilter=T.LinearMipmapLinearFilter;rough.magFilter=T.LinearFilter
+    rough.userData.shared=true;rough.needsUpdate=true;tex.userData.micro22=rough
+   }
+   m.roughnessMap=tex.userData.micro22
+   m.roughness=Math.min(1,m.roughness*1.10)
+  }
   if(index===10||index===11){m.emissive.set(index===10?0x192329:0x0d2831);m.emissiveIntensity=.45}
  }
  m.needsUpdate=true
@@ -605,6 +697,7 @@ function groupCrowns(world){
 const forestMatrix=new T.Matrix4(),forestView=new T.Matrix4(),forestFrustum=new T.Frustum(),forestSphere=new T.Sphere()
 function prepareSurfaces(world,camera){
  if(!gl)return
+ if(world===sc&&!world.userData.ground21)groupGround21(world)
  if(!world.userData.crownGroups)groupCrowns(world)
  if(surfaceTiles.length===16&&!world.userData.pbrReady){
   world.traverse(o=>{let m=o.material;if(m?.userData?.sample>=0)stampMaterial(m,m.userData.sample)})
@@ -621,40 +714,16 @@ function prepareSurfaces(world,camera){
     if(!budget.tier&&s.position.distanceToSquared(camera.position)>2600&&n%2===1&&s.id%2)continue
     mesh.setMatrixAt(n++,forestMatrix.compose(s.position,camera.quaternion,s.scale))
    }
-   mesh.count=n;mesh.frustumCulled=false;mesh.instanceMatrix.needsUpdate=true
-  }
- }
-}
-// Only fuse rigid trim attached to the same joint. Leave swappable fabrics
-// and the articulated rig independent.
-function mergeAccessories(node){
- const parts=node.children.filter(o=>o.isMesh&&o.material.userData.sample===-1&&!o.material.transparent)
- if(parts.length>1){
-  const v=[],n=[],c=[],i=[]
-  for(let o of parts){
-   const g=o.geometry,p=g.attributes.position,nn=g.attributes.normal,offset=v.length/3,col=o.material.color
-   o.updateMatrix()
-   const a=new T.Vector3()
-   for(let j=0;j<p.count;j++){
-    a.fromBufferAttribute(p,j).applyMatrix4(o.matrix);v.push(a.x,a.y,a.z)
-    a.fromBufferAttribute(nn,j).transformDirection(o.matrix);n.push(a.x,a.y,a.z)
-    c.push(col.r,col.g,col.b)
+   mesh.count=n;mesh.frustumCulled=false
+   if(n){
+    const a=mesh.instanceMatrix
+    a.clearUpdateRanges();a.addUpdateRange(0,n*16);a.needsUpdate=true
    }
-   for(let j=0;j<(g.index?.count||p.count);j++)i.push(offset+(g.index?g.index.getX(j):j))
-   node.remove(o);g.dispose()
   }
-  const geo=new T.BufferGeometry()
-  for(let [key,arr] of [['position',v],['normal',n],['color',c]])geo.setAttribute(key,new T.Float32BufferAttribute(arr,3))
-  geo.setIndex(i)
-  const trim=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.67}))
-  trim.receiveShadow=true;node.add(trim)
  }
- for(let q of node.children)if(q.isGroup)mergeAccessories(q)
 }
-
-
 let cv=document.querySelector('canvas');const v=(...x)=>new T.Vector3(...x),cam=new T.PerspectiveCamera(51,1,.1,250)
-let gl,ctx,sc,night,dusk,player,coins,legs,arms,clock=0,seed,spin=[],base,acc,grad
+let gl,ctx,sc,night,dusk,coins,clock=0,seed,spin=[],base,acc,grad
 const pi=Math.PI,R=()=>((seed=seed*16807%2147483647)/2147483647),pick=a=>a[Math.floor(R()*a.length)]
 try{gl=renderer8(cv)}catch{gl=null}
 if(!gl){

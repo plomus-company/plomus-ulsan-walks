@@ -1,46 +1,4 @@
-// Ground projection follows the rig, including the lifted knee and swinging wrist.
-// The shadow uses one dynamic strip instead of re-rendering the entire shadow map.
-function travellingShadow(root,body,chest,head,legs){
- const positions=new Float32Array(12*12),indices=[]
- for(let i=0;i<12;i++){let b=i*4;indices.push(b,b+1,b+2,b+2,b+1,b+3)}
- const g=new T.BufferGeometry(),a=new T.BufferAttribute(positions,3)
- a.setUsage(T.DynamicDrawUsage);g.setAttribute('position',a);g.setIndex(indices)
- const normals=new Float32Array(positions.length)
- for(let j=1;j<normals.length;j+=3)normals[j]=1
- g.setAttribute('normal',new T.BufferAttribute(normals,3))
- const m=new T.MeshBasicMaterial({color:0x1c2530,side:T.DoubleSide,transparent:true,opacity:.37,depthWrite:false})
- m.userData.shadowRig=true;m.forceSinglePass=true
- const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=1;root.add(mesh)
- const p=new T.Vector3(),q=new T.Vector3(),inv=new T.Matrix4()
- return slope=>{
-  root.updateMatrixWorld(true);inv.copy(root.matrixWorld).invert()
-  const y=root.rotation.y,cs=Math.cos(y),sn=Math.sin(y),sx=night?.27:.73,sz=night?.19:.11
-  let k=0
-  function project(o,out,dy=0){
-   out.set(0,dy,0).applyMatrix4(o.matrixWorld).applyMatrix4(inv)
-   out.x+=(cs*sx-sn*sz)*out.y;out.z+=(sn*sx+cs*sz)*out.y
-  }
-  function strip(o,b,w,h,end=0){
-   project(o,p);project(b,q,end)
-   const dx=q.x-p.x,dz=q.z-p.z,L=Math.hypot(dx,dz)||1
-   function write(pt,d){
-    const x=pt.x+dz*d/L,z=pt.z-dx*d/L
-    positions[k++]=x;positions[k++]=.018-slope*z;positions[k++]=z
-   }
-   write(p,w);write(p,-w);write(q,h);write(q,-h)
-  }
-  strip(body,chest,.153,.24,.462);strip(chest,head,.16,.12,.08)
-  for(const {thigh,shin,boot,arm,fore} of legs){
-   strip(thigh,shin,.104,.074);strip(shin,boot,.076,.065)
-   strip(boot,boot,.073,.064,-.103)
-   strip(arm,fore,.078,.06);strip(fore,fore,.059,.035,-.369)
-  }
-  a.needsUpdate=true;g.boundingSphere=null
- }
-}
-
 const focusX=[55, 48, 51]
-// Articulated walker, in metres. Local forward is -Z; joints are relative to the pelvis.
 // Broken branch outlines remain visible through gaps in the crowns.
 function forks8(x,y,z,size){
  const P=[],C=[],I=[]
@@ -63,206 +21,8 @@ function finishForks8(){
  const f=sc.userData.limbs8
  if(f){facets(f.P,f.C,f.I);delete sc.userData.limbs8}
 }
-function expeditionWalker(scene,swatch){
- const root=new T.Group(),body=new T.Group(),chest=new T.Group(),headNode=new T.Group()
- scene.add(root);root.add(body);body.add(chest);chest.add(headNode)
- headNode.position.set(0,.624,-.036)
- const fabric=new Map(),parts=[],rig=[]
- const surface=color=>{
-  if(!fabric.has(color)){
-   const kind=color===coat?12:[trousers,pack,hat].includes(color)?13:color===leather?14:-1
-   fabric.set(color,stampMaterial(new T.MeshStandardMaterial({color,roughness:color===skin?.57:.8}),kind))
-  }
-  return fabric.get(color)
- }
- function piece(parent,shape,color,x,y,z){
-  const obj=new T.Mesh(shape,surface(color))
-  obj.position.set(x,y,z);obj.receiveShadow=true;parent.add(obj);return obj
- }
- function joint(parent,x,y,z){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o}
- // Rings allow tapered sleeves, a sculpted torso, shoes and cloth seams.
- function form(parent,col,x,y,z,profile,n=gl?16:9){
-  const sewn=[coat,pack,trousers,leather,hat].includes(col)
-  const cloth=sewn&&col!==leather
-  if(cloth&&gl)n=Math.max(n,21)
-  if(cloth&&profile.length>=5){
-   const rings=[]
-   profile.forEach((r,i)=>{
-    if(i&&r[0]-profile[i-1][0]>.074){
-     const p=profile[i-1]
-     for(let k=1;k<=3;k++){
-      const t=k/4
-      rings.push([0,1,2,3].map(j=>((p[j]||0)*(1-t)+(r[j]||0)*t)))
-     }
-    }
-    rings.push(r)
-   })
-   profile=rings
-  }
-  let points=[],idx=[],uv=[]
-  const stride=n+1,low=profile[0][0],span=Math.max(.01,profile.at(-1)[0]-low)
-  profile.forEach(([h,w,d,b=0],j)=>{
-   for(let k=0;k<=n;k++){
-    const a=k*2*Math.PI/n
-    const wrinkle=cloth?1+.03*Math.sin(a*5+h*14)+.028*Math.cos(a*3-h*57)+.017*Math.sin(19*a+h*9):1
-    const brim=col===hat&&w>.16?.012*Math.cos(a*2)+.004*Math.cos(a*5):0
-    points.push(w*Math.sin(a)*wrinkle,h+brim,d*Math.cos(a)*wrinkle+b)
-    uv.push(k/n*2,(h-low)/span)
-    if(j&&k<n){const p=(j-1)*stride+k,q=p+1
-     idx.push(p,q,p+stride,q,q+stride,p+stride)}
-   }
-  })
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(idx);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
-  const normals=geo.attributes.normal
-  for(let i=0;i<profile.length;i++){
-   const k=i*stride,m=k+n,dir=new T.Vector3().fromBufferAttribute(normals,k).add(new T.Vector3().fromBufferAttribute(normals,m)).normalize()
-   normals.setXYZ(k,dir.x,dir.y,dir.z);normals.setXYZ(m,dir.x,dir.y,dir.z)
-  }
-  return piece(parent,geo,col,x,y,z)
- }
- const oval=(par,c,x,y,z,w,h,d)=>form(par,c,x,y,z,[[-h,0,0],[-.65*h,.8*w,.8*d],[0,w,d],[.7*h,.76*w,.76*d],[h,0,0]])
- const bar=(par,c,x,y,z,w,h,d)=>piece(par,new T.BoxGeometry(w,h,d),c,x,y,z)
- const zip=0x362f29,sole=0x292832,leather=0x854832,skin=0xcf8c61,trousers=0x28313a,hat=0xd5a45a,coat=0xbc4b2d,pack=0x354e51,webbing=0x232b2b
- // Separate named fabric slots for the Seoul wardrobe.
- const tint=(m,k)=>{parts.push([m.material,k]);return m}
- form(body,trousers,0,0,0,[[-.068,.166,.091],[.044,.179,.136],[.132,.145,.1]])
- tint(form(chest,coat,0,0,0,[[-.012,.164,.105],[.01,.201,.149],[.052,.206,.153],[.084,.192,.137],[.104,.196,.147],[.19,.163,.13],[.31,.18,.147],[.412,.202,.146],[.465,.226,.113],[.5,.199,.096],[.548,.081,.08],[.56,0,0]]),0)
- form(chest,zip,0,.006,0,[[0,.204,.151],[.018,.206,.154]])
- bar(chest,zip,0,.286,-.143,.012,.48,.01)
- oval(chest,skin,0,.55,-.03,.067,.115,.065)
- tint(form(chest,coat,0,.452,.032,[[0,.163,.112],[.044,.178,.162],[.107,.15,.158],[.14,.096,.108]]),0)
- // Head, ears, hair, shaded visor and trail hat.
- form(headNode,skin,0,0,0,[[-.1,.018,.027,-.06],[-.083,.043,.057,-.041],[-.057,.068,.081,-.019],[-.015,.079,.099,-.005],[.011,.084,.105],[.03,.086,.099],[.051,.09,.106],[.081,.092,.101],[.14,.069,.076],[.16,0,0]],gl?20:10)
- oval(headNode,0x30251f,0,.06,.039,.097,.119,.085)
- form(headNode,skin,0,0,-.099,[[-.023,.012,.008,0],[-.013,.017,.021,-.003],[.004,.011,.017],[.036,.009,.005]])
- form(headNode,0x33271d,0,.058,.012,[[0,.093,.087,.024],[.025,.098,.11],[.077,.09,.093],[.102,.064,.078]])
- bar(headNode,0x764036,0,-.034,-.099,.038,.005,.005)
- tint(form(headNode,hat,0,.09,0,[[-.001,.097,.096],[-.008,.185,.202,-.014],[.006,.186,.202,-.014],[.028,.113,.126],[.091,.105,.116],[.115,.089,.094],[.122,0,0]],gl?28:14),1)
- form(headNode,leather,0,.09,0,[[.022,.119,.132],[.048,.114,.126]])
- // Pack with a storm flap, top loop, roll, lash straps and side flask.
- tint(form(chest,pack,0,.074,.164,[[0,0,0],[.018,.136,.092],[.054,.157,.106],[.35,.157,.116],[.415,.144,.11],[.449,0,0]],12),2)
- tint(form(chest,pack,0,.343,.179,[[0,.154,.118],[.035,.168,.123],[.121,.156,.112],[.151,.086,.066],[.156,0,0]]),2)
- bar(chest,webbing,0,.502,.177,.112,.024,.025)
- bar(chest,leather,0,.404,.301,.061,.049,.012)
- bar(chest,0xf7ca7b,0,.402,.309,.026,.012,.005)
- oval(chest,0x526465,0,.178,.252,.132,.083,.041)
- for(const s of [-1,1]){
-  oval(headNode,skin,s*.087,.013,.004,.018,.034,.019)
-  oval(headNode,0xf4dfc9,s*.033,.023,-.094,.015,.005,.005)
-  oval(headNode,0x36241c,s*.033,.023,-.098,.006,.0052,.003)
-  bar(headNode,0x432f24,s*.034,.038,-.096,.033,.005,.005).rotation.z=-s*.11
-  oval(headNode,0x31261e,s*.082,.035,.003,.012,.046,.04)
-  bar(chest,webbing,s*.18,.29,.073,.018,.036,.237).rotation.x=.17
-  bar(chest,0xb1aa93,s*.186,.28,.153,.018,.049,.046)
-  bar(chest,webbing,s*.193,.28,.153,.014,.026,.027)
-  bar(chest,0x8a9180,s*.111,.426,.288,.074,.014,.023).rotation.y=s*.5
-  bar(chest,webbing,s*.145,.36,-.095,.043,.318,.03).rotation.z=s*.11
-  bar(chest,webbing,s*.093,.257,.291,.025,.207,.012)
-  bar(chest,0xc0a176,s*.093,.292,.301,.035,.04,.012)
-  bar(chest,webbing,s*.093,.293,.308,.017,.015,.007)
-  if(s===1){
-   form(chest,0x92acb2,.162,.124,.166,[[0,.042,.042],[.174,.043,.043],[.19,.029,.029]])
-   form(chest,zip,.162,.314,.166,[[0,.031,.031],[.031,.031,.031],[.032,0,0]])
-  }
-  const thigh=joint(body,s*.097,0,0),shin=joint(thigh,0,-.429,0),boot=joint(shin,0,-.409,0)
-  form(thigh,trousers,0,0,0,[[-.455,.064,.069],[-.398,.072,.078],[-.35,.084,.087],[-.19,.09,.105],[-.053,.097,.119],[.04,.078,.092]])
-  oval(shin,0x303a41,0,0,-.017,.069,.07,.07)
-  form(shin,trousers,0,0,0,[[-.404,.06,.069],[-.35,.061,.072],[-.324,.056,.063],[-.164,.074,.09,.018],[-.079,.066,.075],[-.01,.069,.074]])
-  form(boot,leather,0,0,0,[[-.068,.071,.145,-.061],[-.025,.071,.147,-.065],[-.003,.062,.111,-.03],[.049,.058,.073],[.085,.064,.08],[.091,.043,.05]])
-  form(boot,sole,0,0,0,[[-.101,0,0,-.058],[-.1,.073,.143,-.06],[-.065,.076,.151,-.06],[-.056,.066,.124,-.06]])
-  bar(boot,0xc5ae88,0,-.057,.085,.086,.014,.012)
-  const arm=joint(chest,s*.215,.441,0),fore=joint(arm,0,-.293,0)
-  arm.rotation.z=s*.107
-  tint(form(arm,coat,0,0,0,[[-.314,.063,.067],[-.27,.074,.079],[-.25,.069,.079],[-.105,.081,.09],[0,.082,.089],[.048,.051,.062],[.062,0,0]]),0)
-  tint(form(fore,coat,0,0,0,[[-.257,.045,.049],[-.234,.054,.057],[-.21,.052,.059],[-.117,.07,.078],[0,.066,.074],[.037,.04,.055]]),0)
-  form(fore,webbing,0,-.256,0,[[-.019,.046,.048],[.01,.047,.049]])
-  oval(fore,skin,0,-.304,0,.027,.049,.043)
-  for(let f=0;f<4;f++){
-   const tip=-.362+Math.abs(f-1.15)*.006
-   oval(fore,skin,-s*.008,tip,(f-1.5)*.018,.013,.038,.011)
-  }
-  for(let k=0;k<4;k++){
-   bar(boot,0xcab599,0,.039-k*.015,-.091-k*.022,.11,.011,.014).rotation.z=(k%2?1:-1)*.16
-   bar(boot,sole,0,-.098,-.162+k*.062,.145,.016,.034)
-  }
-  form(shin,0x243038,0,-.34,.001,[[0,.063,.073],[.014,.065,.074],[.023,.062,.073]])
-  form(arm,0x344147,0,-.168,0,[[0,.084,.093],[.017,.083,.092]])
-  oval(fore,skin,-s*.022,-.311,-.036,.015,.042,.015)
-  rig.push({s,thigh,shin,boot,arm,fore})
- }
- // Compression straps, rolled weather cover and stitched patch.
- for(let side of [-1,1]){
-  bar(chest,webbing,side*.11,.125,.294,.014,.15,.014)
-  bar(chest,0xb8a77d,side*.11,.126,.304,.026,.032,.009)
-  bar(chest,webbing,side*.11,.126,.311,.014,.018,.008)
- }
- const roll=piece(chest,new T.CylinderGeometry(.049,.049,.341,12),0x79755b,0,.019,.209)
- roll.rotation.z=Math.PI/2
- for(let i of [-1,1])piece(chest,new T.CylinderGeometry(.052,.052,.03,12),webbing,.099*i,.019,.209).rotation.z=Math.PI/2
- bar(chest,0xefe0ae,0,.263,.31,.075,.041,.006)
- bar(chest,0x374a44,-.009,.261,.316,.033,.021,.005).rotation.z=.55
- bar(chest,0x374a44,.008,.261,.316,.033,.021,.005).rotation.z=-.55
- // Topographic seams follow the curve of the backpack.
- for(let side of [-1,1]){
-  for(let j=0;j<3;j++)bar(chest,0x2b312d,side*.154,.165+j*.058,.21,.018,.016,.147).rotation.z=side*.11
-  bar(chest,0x313c3a,side*.096,.09,.28,.018,.12,.018)
- }
- // Reinforced pockets, storm flap edge, shoulder tabs and a mesh bottle
- // holder. Fine hardware is batched into the existing rigid trim.
- if(gl){
-  for(const s of [-1,1]){
-   bar(chest,0x4d5e56,.13*s,.339,.28,.014,.087,.017).rotation.z=.19*s
-   bar(chest,0xd9c58f,.124*s,.378,.294,.043,.019,.014).rotation.y=s*.35
-   bar(chest,0x36403c,.052*s,.317,.284,.107,.013,.016).rotation.z=.066*s
-   bar(chest,0x856643,.011*s,.302,.299,.007,.043,.008).rotation.z=s*.28
-   bar(chest,0x33271d,.098*s,.51,.092,.043,.03,.132).rotation.x=-.25
-   bar(headNode,0x4e4135,.086*s,-.011,-.011,.004,.147,.006).rotation.z=-s*.36
-   for(let k=0;k<4;k++){
-    bar(chest,0xd9c197,s*(.033+k*.017),.314+.002*k,.295,.01,.003,.006)
-   }
-   if(s>0)for(let j=0;j<3;j++)bar(chest,0x273533,.162,.142+.042*j,.207,.088,.014,.009)
-  }
-  for(let f=-1;f<=1;f++)bar(chest,0x344444,.162+f*.028,.184,.211,.008,.103,.011)
- }
- const castFootprint=travellingShadow(root,body,chest,headNode,rig)
- root.userData.colorize=colors=>parts.forEach(([m,k])=>m.color.set(colors[k]).multiplyScalar(m.userData.bound?1.93:1))
- root.userData.stride=(phase,motion,slope=0)=>{
-  const sn=Math.sin(phase),cs=Math.cos(phase)
-  // The load transfers over the supporting foot. Project both heel and
-  // toe against the grade, and shorten the step when climbing.
-  const grade=Math.atan(slope),step=motion*Math.max(.21,.343-.42*Math.abs(grade))
-  const stride=step*sn
-  const roll=-.031*cs*motion
-  const rest=.922-.044*sn*sn*motion
-  const back=Math.sqrt(.835**2-stride**2)+.102-Math.abs(slope*stride)
-  body.position.set(-.034*cs*motion,Math.min(rest,back),0)
-  body.rotation.y=.115*sn*motion;body.rotation.z=roll
-  chest.rotation.y=-.219*sn*motion
-  chest.rotation.z=.061*cs*motion;chest.rotation.x=-.054-(.051+.29*grade)*motion
-  headNode.rotation.y=.083*sn*motion;headNode.rotation.x=.057+(.028+.21*grade)*motion
-  headNode.rotation.z=-.021*cs*motion
-  for(const {s,thigh,shin,boot,arm,fore} of rig){
-   const turn=s*sn*motion,sw=Math.max(0,cs*s)*motion
-   const pitch=.24*turn**3-.26*sw,start=pitch<0?.203:.083
-   const clearance=.102*Math.cos(pitch)+start*Math.abs(Math.sin(pitch))
-   const reach=stride*s,high=body.position.y+s*.097*roll-clearance-sw*sw*.116-reach*slope
-   const bend=Math.acos(Math.max(-1,Math.min(1,(high*high+reach*reach-.429**2-.409**2)/(2*.429*.409))))
-   thigh.rotation.x=Math.atan2(reach,high)+Math.atan2(.409*Math.sin(bend),.429+.409*Math.cos(bend))
-   shin.rotation.x=-bend;boot.rotation.x=-thigh.rotation.x+bend+grade+pitch
-   arm.rotation.x=-.355*turn-.085+.04*cs*s*motion
-   fore.rotation.x=.245+motion*(.215+.17*grade)-.13*turn
-   fore.rotation.y=-s*(.17+.08*sw)
-  }
-  if(root.visible)castFootprint(slope)
- }
- if(gl)mergeAccessories(root);root.userData.stride(0,0)
- if(swatch)root.userData.colorize(swatch)
- return root
-}
-
 // Continuous longitudinal and transverse coordinates used by terrain, props and feet.
-let valley,waterway,coast,climb,bend,site,trailLength=46,focusDistance,walkPhase=0,headingNow=0,viewYaw=0,viewPitch=0,firstView=false,travel=0
+let valley,waterway,coast,climb,bend,site,trailLength=46,focusDistance,walkPhase=0,viewYaw=0,viewPitch=0,travel=0
 const clamp3=(a,b,c)=>Math.min(c,Math.max(b,a)),lerp3=(a,b,t)=>a+(b-a)*t
 function curve(z){
  const s=clamp3((z-9)/trailLength,0,1.2)
@@ -290,6 +50,16 @@ function facets(points,colors,indices,lit=false,pattern=0){
   const scale=k===8?.52:k===1?.43:k===11?.16:k===4||k===5?.236:k===0?.36:.34
   planarUV(geo,k,scale);stampMaterial(material,k)
  }
+ if(pattern&&pattern!==21&&!lit){
+  const a=geo.attributes.color,pts=geo.attributes.position
+  for(let i=0;i<a.count;i++){
+   const x=pts.getX(i),y=pts.getY(i),z=pts.getZ(i)
+   const strata=Math.sin(x*.39+z*.18+y*.93)*Math.sin(z*.62-x*.28+y*.41)
+   const dry=Math.sin(x*.17+y*.43-z*.32)
+   const shade=1+.11*strata+.044*dry
+   a.setXYZ(i,a.getX(i)*shade,a.getY(i)*(shade-.024*dry),a.getZ(i)*(shade-.058*dry))
+  }
+ }
  const o=new T.Mesh(geo,material);o.userData.surface=pattern;o.receiveShadow=true;o.castShadow=pattern===3;sc.add(o)
  return o
 }
@@ -311,6 +81,21 @@ function riverSurface(){
   const u=(x-27)*2.7,v=z*2.24-43
   return [u,-.53+.058*Math.sin(u*.9+v*2)+.04*R(),v,tone,.69+R()*.53]
  },false,21)
+ // Blend bright sky into grazing water, with broken warm reflection
+ // bands parallel to the sun. This uses existing vertices, no reflection pass.
+ const color=lake.geometry.attributes.color,points=lake.geometry.attributes.position
+ const skyTint=new T.Color(night?0x475d87:dusk?0xf99d71:0x85cce2)
+ const shine=new T.Color(night?0xf6bf81:dusk?0xffce81:0xfff4d0)
+ const value=new T.Color()
+ for(let k=0;k<points.count;k++){
+  const x=points.getX(k),z=points.getZ(k)
+  const ripple=.53+.32*Math.sin(x*1.13+z*2.6)+.15*Math.sin(z*.79-x*3.1)
+  const edge=Math.min(1,Math.abs(x)*.014+Math.max(0,12-z)*.011)
+  const stripe=Math.exp(-Math.pow((x+12-.14*z)/(3+edge*8),2))
+  value.fromBufferAttribute(color,k).lerp(skyTint,(.045+.30*edge)*(.61+.55*ripple))
+  value.lerp(shine,stripe*ripple*ripple*(dusk?.62:night?.22:.18))
+  color.setXYZ(k,value.r,value.g,value.b)
+ }
  if(gl){lake.material.roughness=.29;lake.material.metalness=.13;sc.userData.water8=lake.material}
  // Short, foreshortened highlights break up the reflections on the water.
  const P=[],C=[],I=[],tint=new T.Color()
@@ -592,7 +377,22 @@ function besidePath(){
  }
 }
 // Details use the existing static instance batches.
+function regional22(){
+ // Original red letterbox on a stepped granite lookout, no signage or user data.
+ const x=4.75,z=6.26
+ for(let j=0;j<3;j++)box(j%2?0x817f75:0x968e7d,x,-.66+j*.48,z,5.2-.66*j,.53,4.2-.48*j)
+ cyl(0x691f1c,x,.65,z,.88,.28,.88,16)
+ cyl(0xb02a1f,x,1.78,z,.67,2.14,1,16)
+ for(const y of [.98,2.47,2.84])cyl(0xe14928,x,y,z,.72,.092,1,16)
+ cyl(0x8d241b,x,2.98,z,.93,.18,1,16)
+ cyl(0xc83723,x,3.32,z,.89,.53,.28,16)
+ ball(0xe4a854,x,3.67,z,.131)
+ box(0xf3d694,x,2.19,z+.66,1,.38,.13)
+ box(0x302622,x,2.19,z+.741,.84,.18,.036)
+ box(0xeec795,x,1.59,z+.681,.62,.35,.041)
+}
 function detail8(model){
+ if(model==='lighthouse')regional22()
  if(model==='bridge'&&D.slug==='busan'){
   for(let k=-32;k<32;k++){
    line(0xffefd0,[k,2.24,1.57],[k+.5,3.42,1.57],.078,true)
@@ -747,7 +547,7 @@ function scene(idx){
  valley=site.theme==='mountain'||site.theme==='forest'
  climb=waterway?.16:site.model==='market'?0:valley?-(3.2+R()*2.4):-(.48+R()*.97)
  bend=site.model==='market'?0:(R()>.5?1:-1)*(valley?2.42:waterway?1.43:1.84)
- walkPhase=travel=stepRate=viewYaw=viewPitch=headingNow=0
+ walkPhase=travel=stepRate=viewYaw=viewPitch=0
  batches=new Map;sc=new T.Scene()
  grad=night?['#06152e','#243c61','#906e78']:dusk?['#3e5277','#d9856b','#fcd79d']:['#327aad','#8bbdde','#f9e7c9']
  document.body.style.background='linear-gradient('+grad[0]+','+grad[1]+' 38%,'+grad[2]+' 65%)'
@@ -760,7 +560,7 @@ function scene(idx){
   gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=true
   sunLight.castShadow=true;Object.assign(sunLight.shadow.camera,{left:-40,right:40,top:42,bottom:-42,near:.1,far:120})
   sunLight.shadow.camera.updateProjectionMatrix()
-  const size=mobileView()?768:1536
+  const size=budget.tier===0?512:mobileView()?768:1536
   sunLight.shadow.mapSize.set(size,size);sunLight.shadow.normalBias=.036;sunLight.shadow.bias=-.00017
  }
  terrain6(idx,dusk)
@@ -772,7 +572,6 @@ function scene(idx){
  },false,1)
  if(site.theme==='city'&&site.model!=='skyline')highRises(-29,.9)
  hikingPath();besidePath();destination(site);vergeDetail();assembleBatches()
- player=expeditionWalker(sc,[[0xca522c,0xe5b860,0x254955],[0x166461,0xe2c098,0x734a35],[0xe1a343,0xa53324,0x25394c]][idx])
  coins=[-1.77,1.77,0].map((left,n)=>{
   const o=group(),z=[46,33,20][n],x=idx%2?-left:left
   o.userData.lane=x
@@ -787,35 +586,24 @@ function scene(idx){
 function render(t,menu,shoot,x,z,moving){
  seals8.display(mode==='walk'&&!lensOpen&&!shoot&&!running6,t)
  if(menu)return
- const f=innerWidth/innerHeight,wx=curve(z)+x,h=heightAt(z),stride=Math.sin(walkPhase),bob=Math.cos(2*walkPhase)*stepRate
- const slope=(heightAt(z-1)-heightAt(z+1))*.5
- visitor8(sc,z,t,15,52,!shoot&&!lensOpen)
- player.visible=!shoot&&!firstView;player.position.set(wx,h+.013,z);player.rotation.y=headingNow
- player.userData.stride(walkPhase,stepRate,slope*Math.cos(headingNow))
+ const f=innerWidth/innerHeight,wx=curve(z)+x,h=heightAt(z)
  spin.forEach(o=>o.rotation.z=t*.42)
  const wave=sc.userData.water8?.map
  if(wave)wave.offset.set(.043*t,.018*t)
  coins.forEach((o,j)=>{o.rotation.y=t*1.8+j;o.position.y=heightAt(o.position.z)+1.11+.08*Math.sin(t*3+j);o.visible=!lensOpen&&!shoot&&!taken[j]})
- cam.fov=f<.8?69:58
- if(shoot){
-  const wide=['bridge','arch','rock','crater','cliffs','falls','museum','skyline'].includes(site.model)
-  const distance=Math.max(wide?24:17,(wide?19:10)/Math.max(.39,f))
-  const target=['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3.7:6.2
-  cam.position.set(Math.sin(viewYaw)*distance,Math.max(3,target*.85)+4,Math.cos(viewYaw)*distance)
-  cam.lookAt(0,target+viewPitch*12,0)
- }else{
-  let d=firstView?0:f<.75?4.92:5.32,angle=viewYaw+Math.atan2(curve(z+1.5)-curve(z-1.5),3)*.66
-  let tx=wx+d*Math.sin(angle),tz=z+d*Math.cos(angle)
-  if(!firstView){
-   const across=Math.abs(tx-curve(tz))
-   if(across>3.34){const ratio=Math.max(.2,(3.4-Math.abs(x))/Math.max(.1,across-Math.abs(x)));tx=lerp3(wx,tx,ratio);tz=lerp3(z,tz,ratio)}
-  }
-  const eye=firstView?1.6-bob*.018:Math.max(2.17-bob*.014,2.17+heightAt(tz)-h)
-  if(!firstView&&Math.hypot(tx-wx,tz-z)<1.36)player.visible=false
-  cam.position.set(tx+(firstView?.024*stride*stepRate:0),h+eye,tz)
-  const pitch=firstView?-.043:-.118
-  cam.rotation.set(pitch+.7*Math.atan(slope)+viewPitch,angle,0,'YXZ')
- }
+ // All views use the same point on the path. Reframe by rotating at the
+ // eye, including the final souvenir shot. No detached camera or orbit.
+ const eye=1.62
+ const gait=shoot||lensOpen||steady22?0:stepRate
+ const drift=.012*Math.sin(walkPhase)*gait
+ const bendAngle=Math.atan2(curve(z+2)-curve(z-2),4)
+ const yaw=viewYaw+(shoot?Math.atan2(wx,z):bendAngle*.78)
+ const grade=(heightAt(z-1.6)-heightAt(z+1.6))/3.2
+ const aim=['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3:5.25
+ const pitch=shoot?Math.atan2(aim-h-eye,Math.hypot(wx,z)):-.055+.62*Math.atan(grade)*Math.cos(viewYaw)
+ cam.fov=(shoot?67:60)+Math.max(0,Math.min(1,(1.2-f)/.73))*10
+ cam.position.set(wx+Math.cos(yaw)*drift,h+eye-.011*Math.cos(walkPhase*2)*gait,z-Math.sin(yaw)*drift)
+ cam.rotation.set(clamp3(pitch+viewPitch,-1.25,1.32),yaw,0,'YXZ')
  cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
  if(skyLayer){
   const orient=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')

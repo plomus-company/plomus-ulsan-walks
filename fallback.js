@@ -45,10 +45,7 @@ function raster(a,b,c,color,w,h,texture){
    if(d<=depth[k])continue
    depth[k]=d
    if(!texture){
-    if(color===-2){
-     const base=pixels[k]
-     if(base)pixels[k]=0xff000000|((base&255)*.69+5)|((((base>>8)&255)*.7+6)<<8)|((((base>>16)&255)*.73+8)<<16)
-    }else pixels[k]=color
+    pixels[k]=color
     continue
    }
    const zTex=1/d,u0=((u*ua+q*ub+uc)*zTex+8388608)&mask,v0=((u*va+q*vb+vc)*zTex+8388608)&mask
@@ -105,9 +102,10 @@ function painter(){
  const dot=normal.fromBufferAttribute(n,id).transformDirection(world).dot(sun)
  const light=obj.material.isMeshBasicMaterial?1:(.48+.73*Math.max(0,obj.material.side===T.DoubleSide?Math.abs(dot):dot))*(night?.54:1)
  if(rgb)tint.fromBufferAttribute(rgb,id);else tint.copy(col)
- if(!obj.material.isMeshBasicMaterial){tint.r*=1.04;tint.b*=.97}
+ if(!obj.material.isMeshBasicMaterial){const warmth=Math.max(0,dot)
+  tint.r*=.96+.13*warmth;tint.b*=1.08-.14*warmth}
  tint.multiplyScalar(light).lerp(fog,Math.min(.83,z*z*.000056))
- const color=obj.material.userData.shadowRig?-2:0xff000000|(channel7(tint.b)<<16)|(channel7(tint.g)<<8)|channel7(tint.r)
+ const color=0xff000000|(channel7(tint.b)<<16)|(channel7(tint.g)<<8)|channel7(tint.r)
  if(!cut)raster(a,b,c,color,w,h,activeTexture)
  else{
   const poly=[]

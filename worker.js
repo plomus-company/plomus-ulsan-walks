@@ -5,6 +5,8 @@ const paths=['index.html','credits.txt','field-0.jpg','field-1.jpg','field-2.jpg
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version)
  await cache.addAll(paths.map(url=>new Request(url,{cache:'reload'})))
+ // Keep the running walk intact. Use the completed release on the next navigation.
+ await self.skipWaiting()
 })()))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const name of await caches.keys())if(name.startsWith(prefix)&&name!==version)await caches.delete(name)

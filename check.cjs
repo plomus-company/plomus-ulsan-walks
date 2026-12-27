@@ -19,21 +19,21 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
  assert(budget.tier>=1)
  budget.tier=1;budget.last=0;budget.rescale=false
  play()
- const initialView=firstView
- $('#lens').click();assert(lensOpen&&firstView);assert(coins.every(o=>!o.visible))
+ const initialView=steady22
+ $('#lens').click();assert(lensOpen);assert(coins.every(o=>!o.visible))
  const here=z;keys.KeyW=true;stepWalk(.13);assert.equal(here,z)
  $('#glass').click();assert.equal(lensZoom,1.5);postcard();assert($('#pop'));$('#again4').click()
- $('#closeLens').click();assert(!lensOpen&&firstView===initialView&&lensZoom===1)
+ $('#closeLens').click();assert(!lensOpen&&steady22===initialView&&lensZoom===1)
 
- assert.equal(typeof player.userData.stride,'function')
+ assert(!sc.userData.guest)
  assert(sc.children.some(a=>a.userData.surface===(waterway?21:1)))
  assert(sc.children.some(a=>a.userData.surface===(waterway?2:valley?12:10)))
  assert(sc.children.some(a=>a.material?.userData.sample>=0&&a.geometry.attributes.uv))
- assert(player.children.some(a=>a.material?.userData.shadowRig))
+ sc.traverse(o=>assert(!o.userData.stride&&!o.material?.userData?.shadowRig))
  sc.traverse(a=>{if(a.isMesh){a.geometry.computeBoundingSphere();assert(Number.isFinite(a.geometry.boundingSphere.radius))}})
  
- $('#switch').click();assert.notEqual(firstView,initialView);tick(.1,1)
- $('#switch').click();assert.equal(firstView,initialView)
+ $('#switch').click();assert.notEqual(steady22,initialView);tick(.1,1)
+ $('#switch').click();assert.equal(steady22,initialView)
  keys.KeyW=true;stepWalk(.12);keys.KeyW=false;assert(z<56)
  const previous=z;keys.KeyS=true;stepWalk(.1);keys.KeyS=false;assert(z>previous)
  $('#pause').click()
@@ -41,9 +41,16 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
   const dest=coins.find((c,m)=>!taken[m]&&c.position.z<z)
   joystick[0]=dest&&Math.abs(x-dest.userData.lane)>.16?Math.sign(dest.userData.lane-x):0
   stepWalk(.11)
-  if(j===90){render(10,false,false,x,z,true);assert(player.position.y>heightAt(z))}
+  if(j===90){render(10,false,false,x,z,true);assert(Math.abs(cam.position.y-heightAt(z)-1.62)<.013)}
  }
   assert.equal(mode,'camera')
+ render(11,false,true,x,z,false)
+ const origin=cam.position.clone()
+ viewYaw=.64;viewPitch=.3
+ render(12,false,true,x,z,false)
+ assert(cam.position.distanceTo(origin)<1e-6)
+ assert(Math.abs(origin.z-z)<1e-6 && Math.abs(origin.y-heightAt(z)-1.62)<1e-6)
+ viewYaw=viewPitch=0
  assert.equal(taken.filter(Boolean).length,3)
  phase=1.57;snap();assert.equal(mode,'camera')
  phase=0;snap();assert.equal(mode,'quiz')
