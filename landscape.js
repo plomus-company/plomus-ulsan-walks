@@ -946,7 +946,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={meter:'KW-M1',webPatch:'W6',attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
+   report8={meter:'KW-M1',webPatch:'W7',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
@@ -1035,6 +1035,12 @@ function sampleBudget(now,ms,idle=false){
  const dt=now-budget.last;budget.last=now
  if(running6||budget.mode||dt<=0||document.hidden)return
  if(!Number.isFinite(dt)||dt>260&&ms<42){budget.slow=budget.fast=0;return}
+ // Auto quality only. Recover the normal CPU cadence after 24 short
+ // draws at the lowest resolution. Eco mode retains its lower cap.
+ if(!gl&&budget.tier===0){
+  const n=budget.frameMarginW7||0
+  budget.frameMarginW7=ms>=24?0:ms<=18?Math.min(24,n+1):n===24?n:0
+ }else budget.frameMarginW7=0
  if(budget.cool>0){budget.cool--;return}
  budget.cost=budget.cost*.84+ms*.16
  const high=budget.cost>(gl?20:25)||(dt<260&&dt>(gl?36:43)&&(gl||ms>18)),low=budget.cost<(gl?11:14)&&dt<(gl?23:35)
@@ -1533,7 +1539,7 @@ function atmosphere24(world){
  return world.userData.motion24??={rain:{value:0},time:{value:0},wind:{value:0},sky:{value:new T.Color()},sun:{value:new T.Vector3()},tint:{value:new T.Color()}}
 }
 function refresh24(world){
- leaves24(world,climate8[0])
+ leaves24(world,climate8[0],climate8[1]===3)
  const a=world.userData.air8,m=atmosphere24(world)
  const calm=capital6?steadyPOV:steady22
  m.time.value=calm||typeof performance==='undefined'?0:performance.now()*.001
@@ -1615,22 +1621,30 @@ function waves24(mesh){
  }
 }
 // Recolour each shared canopy tile once on season change. Never recolour lamp halos.
-function leaves24(world,season){
+function leaves24(world,season,snowW7=false){
  const bank=world.userData.canopies
- if(!bank||world.userData.leaves24===season)return
- world.userData.leaves24=season
+ const keyW7=season+(snowW7?5:0)
+ if(!bank||world.userData.leaves24===keyW7)return
+ world.userData.leaves24=keyW7
    const tint=season===1?[1.4,1.06,1.18]:season===2?[.68,1.09,.57]:season===3?[1.57,.74,.27]:[1.01,1.12,1.18]
  for(const [key,mat] of bank){
   if(key>=15)continue
   const tex=mat.map,buf=tex.image.data
-  if(!season&&!tex.userData.original24)continue
+  if(!keyW7&&!tex.userData.original24)continue
   const ref=tex.userData.original24??=buf.slice()
-  if(!season){buf.set(ref);delete tex.userData.original24}
+  if(!keyW7){buf.set(ref);delete tex.userData.original24}
   else for(let j=0;j<ref.length;j+=4){
    if(!ref[j+3])continue
    const v=ref[j]*.27+ref[j+1]*.63+ref[j+2]*.1
-   const mask=season===1?Math.min(1,v/155):season===4?.86:.78
-   for(let k=0;k<3;k++)buf[j+k]=Math.min(255,ref[j+k]*(1-mask)+mask*(tint[k]*v+(season===4?.34*v:0)))
+   const mask=!season?0:season===1?Math.min(1,v/155):season===4?.86:.78
+   // DataTexture bottom-left orientation. Snow catches on upper leaf
+   // outlines, leaving sheltered needles and branch gaps untouched.
+   const upW7=j+tex.image.width*4
+   const capW7=snowW7&&(upW7>=ref.length||!ref[upW7+3]||!ref[upW7+tex.image.width*4+3])?.32+.52*Math.min(1,v/168):0
+   for(let k=0;k<3;k++){
+    const colW7=ref[j+k]*(1-mask)+mask*(tint[k]*v+(season===4?.34*v:0))
+    buf[j+k]=Math.min(255,colW7*(1-capW7)+capW7*(202+11*k)*(night?.52:1))
+   }
   }
   tex.needsUpdate=true
  }
@@ -1692,17 +1706,27 @@ function air8(world,camera){
   if(cycle){sun.color.copy(cycle.sun);fog.color.copy(cycle.fog);hemi.color.copy(cycle.sky)}
   else if(light){sun.color.set([0,0xffefd0,0xffa061,0x95baff][light]);fog.color.set([0,0xd4ebec,0xfdb08c,0x273855][light]);hemi.color.set([0,0xf7fcff,0xffd6ae,0x829ee7][light])}
   if(season)hemi.color.lerp(new T.Color([0,0xffcfe0,0xc2ffd9,0xffae68,0xb9dfff][season]),.36)
-  if(skyMode)fog.color.lerp(new T.Color(light===3?0x283042:0xaac1c9),.44)
+  if(skyMode){
+   // Keep fog dark at night, including the last stretch of the day cycle.
+   const veilW7=new T.Color(skyMode===3?0xcddce6:skyMode===2?0x819bad:0xb4c8cc)
+   const shadeW7=cycle?Math.max(0,Math.min(1,(1.53-cycle.base)/.74)):light===3||(!light&&night)?1:0
+   veilW7.lerp(new T.Color(0x1d2a40),shadeW7)
+   fog.color.lerp(veilW7,skyMode===1?.55:.43)
+  }
   sun.intensity=(cycle?.power??[a.power,2.45,1.96,.91][light])*[1,.65,.42,.66][skyMode]
   hemi.intensity=cycle?.base??[a.base,1.85,1.58,.76][light]
   // Limit expensive shadow-map redraws while colours change continuously.
-  const phase=cycle?Math.floor(progress/20):-1
+  const phase=cycle?Math.floor(progress/20):-1-light
   if(a.shadowPhase!==phase){
    a.sunOrigin??=sun.position.clone()
    sun.position.copy(a.sunOrigin)
    if(cycle){
     const theta=(phase/6-.5)*1.8
     sun.position.set(Math.sin(theta)*34,21+23*Math.cos(theta*1.4),a.sunOrigin.z)
+   }else if(light){
+    // Presets share the path's existing shadow volume. Avoid regenerating
+    // shadow maps between frames until the selected light changes.
+    sun.position.set([0,-35,36,-17][light],[0,26,19,45][light],a.sunOrigin.z)
    }
    a.shadowPhase=phase
    if(gl)gl.shadowMap.needsUpdate=true
@@ -1740,21 +1764,25 @@ function fieldMeterW6(){
  if(typeof location==='undefined'||!location.pathname?.includes('/lab25/')||
     !new URLSearchParams(location.search).has('playcheck'))return null
  let first,prev,startWall,job,all=0,moved=0,maxGap=0,seconds=-1,priorMove=false,finish=false
- let button,source,report
+ let button,source,report,lockW7
  const intervals=Array.from({length:180},()=>({frames:0,movingMs:0,manualMs:0,manualFrames:0,slow:0}))
  function stop(reason){
   if(finish||first==null)return
-  finish=true;clearInterval(job)
+  finish=true;recordWalkW6.active=false;clearInterval(job)
+  lockW7?.release().catch(()=>{})
   const durationMs=performance.now()-first,wallMs=Date.now()-startWall
+  maxGap=Math.max(maxGap,first+durationMs-prev)
   const complete=reason==='elapsed'&&durationMs>=1800000&&Math.abs(durationMs-wallMs)<2000
   const segments=intervals.slice(0,Math.min(180,Math.floor(durationMs/10000)+1))
   const manualMs=segments.reduce((a,s)=>a+s.manualMs,0),manualFrames=segments.reduce((a,s)=>a+s.manualFrames,0)
   const manualFps=manualMs>0?manualFrames*1000/manualMs:null
-  report={measurement:'actual-walk',webPatch:'W6',...source,complete,reason,durationMs,wallMs,
+  report={measurement:'actual-walk',webPatch:'W7',...source,complete,reason,durationMs,wallMs,
+     startedAtMs:startWall,capturedAtMs:startWall+wallMs,platform:/iPhone/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'other',
+     startup:typeof loadSummaryM1==='function'?loadSummaryM1():null,
      draws:all,movingMs:moved,maxDrawGapMs:maxGap,manualMs,manualFrames,manualFps,segments,
      automatedBrowser:navigator.webdriver===true,deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other'}
   let saved=false
-  try{sessionStorage.setItem('kw6.play.last',JSON.stringify(report));saved=true}catch{}
+  try{sessionStorage.setItem('kw7.play.last',JSON.stringify(report));saved=true}catch{}
   if(!button)return
   button.textContent=(complete?'30분 종료':'측정 종료')+' · 결과 보기'
   button.onclick=()=>{
@@ -1764,7 +1792,7 @@ function fieldMeterW6(){
     const save=document.createElement('button'),close=document.createElement('button')
     save.textContent='측정 JSON 저장';close.textContent='닫기'
     for(const b of [save,close]){b.style.cssText='margin-top:14px;padding:12px 16px;background:#164640;color:white;border-radius:10px;font:600 16px system-ui';box.appendChild(b)}
-    save.onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));a.href=u;a.download='Walks-W6-play.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+    save.onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));a.href=u;a.download='Walks-W7-play.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
     close.onclick=()=>box.close();box.onclose=()=>box.remove();document.body.appendChild(box);box.showModal()
   }
  }
@@ -1776,7 +1804,8 @@ function fieldMeterW6(){
   if(ms>=1800000)return stop('elapsed')
   const n=Math.floor(ms/1000)
   if(n!==seconds){
-    seconds=n;button.textContent='● '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+' · 종료'
+    const edge=capital6?typeof pz==='number'&&(pz<=end+3||pz>=end+span+1):typeof z==='number'&&(z<=16||z>=58)
+    seconds=n;button.textContent=(edge?'방향 전환 · ':'● ')+Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+' · 종료'
   }
  }
  return function(){
@@ -1784,7 +1813,11 @@ function fieldMeterW6(){
   const now=performance.now(),movingNow=capital6?walking:moving,manual=movingNow&&!(capital6?auto:go)
   if(first==null){
    first=prev=now;startWall=Date.now()
-   source={region:capital6?'seoul':D.slug,course:capital6?idx:i,engine:gl?'WebGL2':'CPU',width:cv.width,height:cv.height,tier:budget.tier,settingsChanged:false}
+   recordWalkW6.active=true
+   if(navigator.wakeLock?.request)try{
+     navigator.wakeLock.request('screen').then(l=>{if(finish)l.release().catch(()=>{});else lockW7=l}).catch(()=>{})
+   }catch{}
+   source={attemptId:startWall+'-'+(Math.random().toString(36).slice(2,14)||'0'),region:capital6?'seoul':D.slug,course:capital6?idx:i,engine:gl?'WebGL2':'CPU',width:cv.width,height:cv.height,tier:budget.tier,settingsChanged:false}
    button=document.createElement('button');button.type='button'
    button.style.cssText='position:fixed;z-index:9999;right:8px;top:calc(42% + env(safe-area-inset-top,0px));padding:9px 12px;min-height:44px;border-radius:22px;background:#133d38ed;color:white;font:600 14px system-ui;touch-action:manipulation'
    button.onclick=()=>stop('user')
@@ -1793,10 +1826,12 @@ function fieldMeterW6(){
    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('hidden')})
    window.addEventListener('blur',()=>stop('blur'),{once:true})
    window.addEventListener('resize',()=>stop('resize'),{once:true})
-   job=setInterval(monitor,300);monitor()
+   document.addEventListener('freeze',()=>stop('freeze'),{once:true})
+   job=setInterval(monitor,200);monitor()
   }
   if(finish)return
   if((capital6?idx:i)!==source.course)return stop('course')
+  if(cv.width!==source.width||cv.height!==source.height||budget.tier!==source.tier)source.settingsChanged=true
   const age=now-first,dt=now-prev
   if(age>=1800000)return stop('elapsed')
   const s=intervals[Math.floor(age/10000)]
@@ -1811,12 +1846,57 @@ function fieldMeterW6(){
 }
 const recordWalkW6=fieldMeterW6()
 
+// KW-W7. Recolour exposed vertices on weather transitions only. The
+// software renderer and WebGL use the same data after static mesh grouping.
+// Keep dry colours immutable; returning to clear sky is bit-exact.
+function groundWeatherW7(world){
+ const state=climate8[1]===3?3:climate8[1]===2&&!gl?2:0
+ if((world.userData.coatW7||0)===state)return
+ world.userData.coatW7=state
+ for(const o of world.children){
+  const f=o.userData.surface
+  if(!(f===1||f===2||f===3||f===10||f===12||f===15||f===18)||o.userData.terrain6!==undefined)continue
+  const {color:c,position:p,normal:n}=o.geometry.attributes
+  if(!c||!p||!n)continue
+  if(!state){
+   if(o.userData.dryW7){c.array.set(o.userData.dryW7);delete o.userData.dryW7;c.needsUpdate=true}
+   continue
+  }
+  const original=o.userData.dryW7??=c.array.slice()
+  const path=f===2||f===10||f===12,roof=f===18
+  for(let i=0,j=0;i<p.count;i++,j+=3){
+   const x=p.getX(i),z=p.getZ(i),height=p.getY(i)
+   const rise=Math.abs(n.getY(i))
+   const r=original[j],g=original[j+1],b=original[j+2]
+   const drift=.5+.27*Math.sin(1.13*x+.59*z)+.23*Math.cos(.67*x-.88*z+.6*height)
+   if(state===2){
+    // WebGL already has a rain shader. Only tint wet porous ground on CPU.
+    const wet=(.13+.21*drift)*rise
+    c.setXYZ(i,r*(1-wet),g*(1-.85*wet),b*(1-.62*wet))
+   }else{
+    // Less cover on a worn centreline, more in sheltered tile troughs.
+    // The software renderer samples the first vertex of each paving
+    // quad. Use its centre instead of favouring the left side of a pier.
+    const byQuad=!gl&&path
+    const sampleX=byQuad?(capital6?x+.498:(x+p.getX((i&~3)+2))*.5):x
+    const sampleZ=byQuad&&!capital6?(z+p.getZ((i&~3)+2))*.5:z
+    const cross=path?Math.min(1,Math.abs(capital6?sampleX/4.5:(sampleX-curve(sampleZ))/3.4)):1
+    const slope=Math.max(0,Math.min(1,(rise-.31)*1.63))
+    const weight=slope*(.38+.48*drift)*(path?.25+.75*cross*cross:roof?.86:1)
+    const shade=(.37+.43*Math.min(1,.68*(r+g+b)))*(night?.55:1)
+    c.setXYZ(i,r+(.85*shade-r)*weight,g+(.94*shade-g)*weight,b+(shade-b)*weight)
+   }
+  }
+  c.needsUpdate=true
+ }
+}
 function drawWithBudget(world,camera,drawScene){
  if(lost8)return
  if(budget.rescale){budget.rescale=false;resize()}
  const start=typeof performance==='undefined'?0:performance.now()
  if(world===sc){air8(world,camera);refresh24(world)}
  prepareSurfaces(world,camera)
+ if(world===sc)groundWeatherW7(world)
  if(gl&&world===sc){
   camera.updateMatrixWorld()
   const stamp=world.userData.view22??={view:new T.Matrix4(),projection:new T.Matrix4()}

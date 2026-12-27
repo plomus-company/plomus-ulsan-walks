@@ -258,7 +258,7 @@ function stepWalk(dt){
  const metres=$('#metres'),distance=Math.ceil(z-13),key7=distance*4+count
  if(metres.last7!==key7){metres.last7=key7;metres.innerHTML='<span>'+Math.ceil(z-13)+L6(" m</span><span class=\"gems\">보석 "," m</span><span class=\"gems\">Gems "," m</span><span class=\"gems\">宝石 "," m</span><span class=\"gems\">宝石 ")+count+'/3</span>'}
  bearing22()
- if(z<=13)cameraMode()
+ if(z<=13&&!recordWalkW6?.active)cameraMode()
 }
 function cameraMode(){
  mode='camera';release();viewYaw=viewPitch=stepRate=0;go=false;hold=0;keys={};dirty=true;phase=-1.57
@@ -317,7 +317,7 @@ function tick(dt,t){if(lost8||inspecting6||running6)return;
  if(mode==='menu')return
  // Preserve the full input rate while coalescing expensive touch redraws.
  if(mode==='walk'&&!lensOpen&&dirty&&lastDraw>0&&t-lastDraw<(gl?14:30)&&timing21.requested==null)return
- if(dirty||(!gl&&!steady22&&climate8[1]>=2&&mode==='walk'&&t-lastDraw>85&&!document.getElementById('pop'))||(gl&&mode==="walk" &&!lensOpen&&t-lastDraw>55&&!document.getElementById("pop"))||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0?40:32))){
+ if(dirty||(!gl&&!steady22&&climate8[1]>=2&&mode==='walk'&&t-lastDraw>85&&!document.getElementById('pop'))||(gl&&mode==="walk" &&!lensOpen&&t-lastDraw>55&&!document.getElementById("pop"))||((mode==='walk'&&moving||spin.length&&mode==='camera')&&t-lastDraw>(gl?15:budget.tier===0&&!(budget.frameMarginW7>=24&&budget.mode===0)?40:32))){
  render(clock,mode==='menu',mode!=='menu'&&mode!=='walk',x,z,moving);lastDraw=t;dirty=false
  }
 }
@@ -457,6 +457,43 @@ const seals8=(()=>{
  function panel(content){
   sheet(text(),content,()=>menu())
  }
+ // W7. Derive every medal from existing bits. Never add a second progress store.
+ const themesW7=[["궁궐과 성곽","Palaces & walls","宮殿と城壁","宫殿与城墙",[0,1,6,35,44]],["한옥 골목","Hanok lanes","韓屋の路地","韩屋小巷",[3,4,5,47,52]],["물 위의 다리","Bridge lights","水辺の橋","水上桥梁",[11,17,26,32,50]],["사찰과 옛터","Temple trails","寺院と史跡","寺庙与遗址",[18,40,42,46,53]],["바람과 등대","Wind & beacons","風と灯台","海风与灯塔",[13,27,51,54,59]],["숲과 정원","Forest gardens","森と庭園","森林与花园",[24,29,30,34,48]],["바위와 능선","Rock & ridge","岩と尾根","岩石与山脊",[21,28,36,37,57]],["시장과 항구","Markets & ports","市場と港","市场与港口",[12,16,20,55,56]],["수변 산책","Waterside walks","水辺の散歩","水岸漫步",[9,15,19,31,38]],["도시의 불빛","City lights","街の灯り","城市灯火",[8,10,22,23,25]],["물가의 정자","Lakeside retreats","水辺の憩い","水畔小憩",[2,7,39,41,45]],["강에서 바다로","Rivers to the sea","川から海へ","从河流到大海",[33,49,43,14,58]]],namesW7=[["광화문","Gwanghwamun","光化門","光化门"],["근정전","Geunjeongjeon Hall","勤政殿","勤政殿"],["경회루","Gyeonghoeru Pavilion","慶会楼","庆会楼"],["북촌문화센터","Bukchon Cultural Center","北村文化センター","北村文化中心"],["석정보름우물터","Seokjeong Well Site","石井の井戸跡","石井古井遗址"],["가회동 한옥길","Gahoe-dong Hanok Lane","嘉会洞の韓屋通り","嘉会洞韩屋巷"],["한양도성","Seoul City Wall","漢陽都城","汉阳都城"],["남산 팔각정","Namsan Octagonal Pavilion","南山八角亭","南山八角亭"],["N서울타워","N Seoul Tower","Nソウルタワー","N首尔塔"],["서래섬","Seoraeseom Island","ソレ島","西来岛"],["세빛섬","Some Sevit","セビッ島","三光岛"],["달빛무지개분수","Moonlight Rainbow Fountain","月光レインボー噴水","月光彩虹喷泉"],["자갈치시장","Jagalchi Market","チャガルチ市場","札嘎其市场"],["태종대","Taejongdae","太宗台","太宗台"],["광안리해수욕장","Gwangalli Beach","広安里海水浴場","广安里海水浴场"],["송도 센트럴파크","Songdo Central Park","松島セントラルパーク","松岛中央公园"],["인천 차이나타운","Incheon Chinatown","仁川中華街","仁川唐人街"],["인천대교","Incheon Bridge","仁川大橋","仁川大桥"],["동화사","Donghwasa Temple","桐華寺","桐华寺"],["수성못","Suseong Lake","寿城池","寿城池"],["서문시장","Seomun Market","西門市場","西门市场"],["무등산 주상절리대","Mudeungsan Columns","無等山柱状節理帯","无等山柱状节理带"],["양림동 한희원미술관","Han Hee Won Museum of Art","韓熙元美術館","韩熙元美术馆"],["국립아시아문화전당","Asia Culture Center","国立アジア文化殿堂","国立亚洲文化殿堂"],["한밭수목원","Hanbat Arboretum","ハンバッ樹木園","韩巴树木园"],["국립중앙과학관","National Science Museum","国立中央科学館","国立中央科学馆"],["엑스포다리","Expo Bridge","エキスポ橋","世博桥"],["간절곶","Ganjeolgot Cape","艮絶串","艮绝岬"],["대왕암공원","Daewangam Park","大王岩公園","大王岩公园"],["태화강 십리대숲","Simni Bamboo Grove","十里竹林","十里竹林"],["국립세종수목원","Sejong National Arboretum","国立世宗樹木園","国立世宗树木园"],["세종호수공원","Sejong Lake Park","世宗湖公園","世宗湖公园"],["금강보행교","Geumgang Pedestrian Bridge","錦江歩行橋","锦江步行桥"],["양평 두물머리","Dumulmeori","トゥムルモリ","两水头"],["가평 아침고요수목원","Garden of Morning Calm","アチムゴヨ樹木園","晨静树木园"],["수원 화성 장안문","Janganmun Gate","長安門","长安门"],["설악산 울산바위","Ulsanbawi Rock","蔚山岩","蔚山岩"],["대관령 삼양라운드힐","Samyang Roundhill","三養ラウンドヒル","三养牧场"],["경포호","Gyeongpo Lake","鏡浦湖","镜浦湖"],["도담삼봉","Dodamsambong Peaks","島潭三峰","岛潭三峰"],["법주사","Beopjusa Temple","法住寺","法住寺"],["청남대","Cheongnamdae","青南台","青南台"],["부여 정림사지","Jeongnimsa Temple Site","定林寺址","定林寺址"],["태안 꽃지해수욕장","Kkotji Beach","コッチ海岸","花地海滩"],["공주 공산성","Gongsanseong Fortress","公山城","公山城"],["내장산 우화정","Uhwajeong Pavilion","羽化亭","羽化亭"],["익산 미륵사지","Mireuksa Temple Site","弥勒寺址","弥勒寺址"],["전주한옥마을","Jeonju Hanok Village","全州韓屋村","全州韩屋村"],["보성 녹차밭","Boseong Tea Fields","宝城茶畑","宝城茶园"],["순천만습지","Suncheon Bay Wetland","順天湾湿地","顺天湾湿地"],["여수 돌산대교","Dolsan Bridge","突山大橋","突山大桥"],["포항 호미곶등대","Homigot Lighthouse","虎尾串灯台","虎尾岬灯塔"],["안동 하회마을","Hahoe Village","河回村","河回村"],["경주 첨성대","Cheomseongdae","瞻星台","瞻星台"],["거제 바람의 언덕","Windy Hill","風の丘","风之丘"],["통영 강구안","Gangguan Harbor","江口岸","江口岸"],["진주성","Jinjuseong Fortress","晋州城","晋州城"],["성산일출봉","Seongsan Ilchulbong","城山日出峰","城山日出峰"],["정방폭포","Jeongbang Falls","正房瀑布","正房瀑布"],["우도등대","Udo Lighthouse","牛島灯台","牛岛灯塔"]]
+ const areaW7=i=>i<12?0:Math.floor((i-9)/3)
+ const startLocalW7=n=>{menu(n);play()}
+ const nextW7=ids=>ids.find(i=>data[i]!==3)??ids[0]
+ function questViewW7(){
+  const earned=themesW7.filter(row=>row[4].every(i=>data[i]===3)).length
+  const list=themesW7.map((row,k)=>{
+   const ids=row[4],done=ids.filter(i=>data[i]===3).length,i=nextW7(ids)
+   const r=areaW7(i),local=r===here
+   const todo=done===5?L6('다시 걷기','Walk again','もう一度歩く','再次漫步'):data[i]===1?stamp():data[i]===2?photo():L6('사진과 도장','Photo & seal','写真と印','照片和印章')
+   const label='<span>'+title(r)+' · '+L6(...namesW7[i])+'</span><small>'+todo+'</small>'
+   const line='display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border-radius:12px;padding:12px;color:#123f3d;line-height:1.45;min-height:44px;text-decoration:none;overflow-wrap:anywhere'
+   return '<details style="margin:8px 0"><summary>'+L6(...row)+'　'+(done===5?'✿ ': '')+done+'/5</summary><div style="margin:6px 0 10px">'+ids.map(n=>'<div style="display:flex;gap:9px;justify-content:space-between;padding:5px 0"><span>'+L6(...namesW7[n])+'</span><span aria-label="'+photo()+' '+(data[n]&1?'✓':'–')+' '+stamp()+' '+(data[n]&2?'✓':'–')+'">'+(data[n]&1?'✓':'·')+' '+(data[n]&2?'✿':'·')+'</span></div>').join('')+'</div>'+(local?'<button id="travelW7-'+k+'" style="'+line+'">'+label+'</button>':'<a rel="noreferrer" id="travelW7-'+k+'" href="'+journeyW7(i,false)+'" style="'+line+'">'+label+'</a>')+'</details>'
+  })
+  const first=themesW7.findIndex(row=>row[4].some(i=>areaW7(i)===here&&data[i]!==3))
+  if(first>0)list.unshift(list.splice(first,1)[0])
+  return '<details id="themesW7" style="background:#f7edda;color:#25453d"><summary>'+L6('테마 여권','Themed journeys','テーマ旅券','主题护照')+'　'+earned+'/12</summary><p>'+L6('사진 ✓ 와 꽃 도장 ✿ 을 다섯 곳에서 모두 모아 여정을 완성하세요. 기록을 옮기려면 아래의 가져가기를 먼저 선택하세요.','Collect a photo ✓ and a seal ✿ at all five stops. To take your marks with you, first select the carry option below.','5か所で写真 ✓ と花の印 ✿ を集めよう。記録を持っていく場合は下の項目を選んでください。','在五站集齐照片 ✓ 和花印章 ✿。如需携带记录，请先勾选下方选项。')+'</p>'+list.join('')+'</details>'
+ }
+ function journeyW7(i,carry){
+  const r=areaW7(i)
+  return onward30(regions[r][4])+'&walk='+(i-offset(r)+1)+'&theme=1'+(carry?'#walks8='+encode():'')
+ }
+ function routeLinksW7(carry){
+  themesW7.forEach((row,k)=>{
+   const i=nextW7(row[4]),el=$('#travelW7-'+k)
+   if(el&&areaW7(i)!==here)el.href=journeyW7(i,carry)
+  })
+ }
+ function wireQuestsW7(){
+  themesW7.forEach((row,k)=>{
+   const i=nextW7(row[4])
+   if(areaW7(i)===here)bind('travelW7-'+k,()=>startLocalW7(i-offset(here)))
+  })
+  try{if(new URLSearchParams(window.location.search).get('journal')==='1')$('#themesW7').open=true}catch{}
+ }
+
  function pantry8(){
   const dishes=[["서울 궁중 떡", "Royal rice cake", "宮中餅", "宫廷年糕"], ["부산 어묵", "Busan fish cake", "釜山おでん", "釜山鱼饼"], ["인천 짜장면", "Jajangmyeon", "ジャージャー麺", "炸酱面"], ["대구 납작만두", "Flat dumplings", "ぺたんこ餃子", "扁饺子"], ["광주 떡갈비", "Tteokgalbi", "トッカルビ", "烤肉饼"], ["대전 빵", "Daejeon bread", "大田のパン", "大田面包"], ["울산 배", "Ulsan pear", "蔚山の梨", "蔚山梨"], ["세종 복숭아", "Sejong peach", "世宗の桃", "世宗桃"], ["경기 쌀", "Gyeonggi rice", "京畿米", "京畿大米"], ["강원 감자", "Gangwon potato", "江原のじゃがいも", "江原土豆"], ["충북 사과", "Chungbuk apple", "忠北のリンゴ", "忠北苹果"], ["충남 밤", "Chungnam chestnut", "忠南の栗", "忠南板栗"], ["전북 비빔밥", "Bibimbap", "ビビンバ", "拌饭"], ["전남 녹차", "Green tea", "緑茶", "绿茶"], ["경북 대게", "Snow crab", "ズワイガニ", "雪蟹"], ["경남 유자", "Citron", "柚子", "香橙"], ["제주 감귤", "Jeju mandarin", "済州みかん", "济州柑橘"]]
   const earned=dishes.filter((_,r)=>subtotal(r,2)>0).length
@@ -466,6 +503,7 @@ const seals8=(()=>{
   sync()
   let x='<div class="folio8"><div class="numbers8"><span>'+photo()+'<b>'+total(1)+' / 60</b></span><span>'+stamp()+'<b>✿ '+count()+'</b></span></div>'
   if(!durable)x+='<p role="alert">'+L6('저장 공간이 부족해 이 창에만 남습니다.','Storage unavailable. This tab only.','この画面でのみ保持します。','仅保留在当前窗口。')+'</p>'
+  x+=questViewW7()
   x+='<p>'+L6('코스를 걸으며 길가의 붉은 꽃 도장을 찾아 가까이 가세요. 사진을 찍기 전에도 모을 수 있어요.','Walk up to a red flower seal along each trail. You can collect it before the photo stop.','コース途中で赤い花の印に近づこう。撮影前でも集められます。','靠近路边的红花印章即可收集，无需先拍照。')+'</p>'
   x+='<details><summary>'+title(here)+'　✿ '+subtotal(here,2)+' / '+width(here)+'</summary>'
   for(let n=0;n<width(here);n++){
@@ -478,9 +516,13 @@ const seals8=(()=>{
   })
   panel(x+'</div>'+pantry8()+'</div>')
   for(let n=0;n<width(here);n++)bind('leg8-'+n,()=>{menu(n);play()})
-  $('#carry8').onchange=e=>regions.forEach((r,j)=>{
+  wireQuestsW7()
+  $('#carry8').onchange=e=>{
+   routeLinksW7(e.target.checked)
+   regions.forEach((r,j)=>{
    if(j!==here)$('#next8-'+j).href=onward30(r[4])+(e.target.checked?'#walks8='+encode():'')
-  })
+   })
+  }
  }
  function receive(){
   sync()
@@ -490,12 +532,19 @@ const seals8=(()=>{
   try{window.history.replaceState(null,'',window.location.pathname+window.location.search)}catch{}
   if(!valid(value))return
   panel('<div class="folio8"><p>'+L6('링크로 받은 코스 사진·도장 표시를 여권에 합칠까요? 기존 기록은 그대로 남습니다.','Merge the link’s photo and seal marks into this passport? Existing progress stays intact.','リンクの撮影と印の記録を統合しますか？以前の記録は残ります。','是否合并链接中的拍照和印章标记？原有记录会保留。')+'</p><button id="accept8">'+L6('불러오기','Import','読み込む','导入')+'</button></div>')
-  bind('accept8',()=>{join(value);sync();open()})
+  const startW7=()=>{let n
+   try{const q=new URLSearchParams(window.location.search);if(q.getAll('walk').length!==1||q.get('theme')!=='1')return false;n=q.get('walk')}catch{return false}
+   if(!/^[1-9][0-9]?$/.test(n)||Number(n)>width(here))return false
+   startLocalW7(+n-1);return true
+  }
+  bind('accept8',()=>{join(value);sync();if(!startW7())open()})
  }
  return {link,open,seal,update,display,receive}
 })()
 
 readSurfaces();menu(0);menuReady21();requestAnimationFrame(loop)
 
+const incomingW7=typeof location!=='undefined'&&!!location.hash
 seals8.receive()
 openWalk30()
+try{if(entry30.walk<0&&new URLSearchParams(location.search).get('journal')==='1'&&!incomingW7&&!location.search.includes('walk='))seals8.open()}catch{}

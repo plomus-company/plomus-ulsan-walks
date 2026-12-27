@@ -228,7 +228,14 @@ function eaves(x,y,z,w,d,h){
   grid3(seg,4,(j,k)=>{
    const t=j/seg,q=k/4,dx=lerp3(edge[s][0],edge[s+1][0],t),dz=lerp3(edge[s][1],edge[s+1][1],t)
    const tip=Math.pow(Math.abs(dx*dz),4)*h*.168
-   return [x+dx*w*(.5-.305*q),y+tip*(1-q)+h*Math.pow(q,1.52),z+dz*d*.5*(1-q),j%2?0x35404a:0x475462]
+   // KW-W7. Raise convex cover tiles and tuck the water channels
+   // between them. Maintain the exact ridge and shared hip coordinates.
+   const ridgeW7=j%2===0,innerW7=j>0&&j<seg
+   const liftW7=innerW7?(ridgeW7?.060:-.010)*(1-q*q)*(s%2?1:1-q):0
+   const patinaW7=.95+.052*Math.sin(j*2.71+x*.12+z*.61)+.035*Math.cos(2.1*k-j*.7)
+   const bandW7=k===0?.79:k===3?.89:1
+   return [x+dx*w*(.5-.305*q),y+tip*(1-q)+h*Math.pow(q,1.52)+liftW7,z+dz*d*.5*(1-q),
+    ridgeW7?0x52616c:0x2c3944,patinaW7*bandW7]
   },false,18).castShadow=true
   for(let j=0;j<seg;j++){
    const t=j/seg,dx=lerp3(edge[s][0],edge[s+1][0],t),dz=lerp3(edge[s][1],edge[s+1][1],t)
@@ -805,6 +812,173 @@ function scene(idx){
   return o
  })
 }
+// One original trail visitor. Rigid garment sections share one indexed buffer.
+// The lane uses the same path coordinates as the player. No new frame loop.
+function visitorW7(clock,allow,course){
+ let guide=sc.userData.visitorW7
+ if(!allow){
+  if(guide){guide.root.visible=false;guide.last=clock}
+  return
+ }
+ if(!guide)guide=sc.userData.visitorW7=makeVisitorW7(course)
+ if(guide.last!=null&&clock<guide.last)guide.replay()
+ guide.update(clock)
+}
+function makeVisitorW7(course){
+ const root=new T.Group(),positions=[],rgb=[],faces=[],parts=[],tint=new T.Color()
+ const start=capital6?end+span-8.8:47.25,finish=capital6?end+2.4:15.5
+ const track=(course%2?-1:1)*(capital6?-3.15:2.69)
+ const centre=z=>track+(capital6?0:curve(z))
+ // Interpolate on the paving mesh rather than floating over convex grades.
+ function floor(z){
+  if(capital6)return .0165
+  const step=waterway?.34:.74,a=10.5+step*Math.floor((z-10.5)/step)
+  return heightAt(a)+(heightAt(a+step)-heightAt(a))*(z-a)/step
+ }
+ const {sin,cos,atan2,sqrt,max,min,PI}=Math
+ const id=(course+(capital6?2:D.slug.charCodeAt(0)+D.slug.length))%4
+ const jacket=[0xa85032,0x1f666a,0xb28446,0x47658a][id],cloth=0x363846
+ const trim=0xf8dfae,shoe=0x362e2c,strap=0x272d33,hair=0x31291f
+ const bag=[0x345654,0xc28242,0x415366,0x793736][id],skin=[0xb77952,0xcb9162,0xa67756,0xe0ab82][id]
+ // Profiles use wrist/hip-local coordinates, ordered from bottom to top.
+ function joint(){const j={begin:positions.length,end:positions.length};parts.push(j);return j}
+ function sew(j,color,levels,ox=0,oz=0,n=8){
+  tint.set(color)
+  const off=positions.length/3
+  for(let r=0;r<levels.length;r++){
+   const [y,w,d,z=0,shade=1]=levels[r]
+   for(let k=0;k<n;k++){
+    const a=2*PI*k/n,x=cos(a),s=sin(a)
+    positions.push(ox+x*w,y,oz+z+s*d)
+    rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
+    if(r){
+     const i=off+r*n+k,b=off+r*n+(k+1)%n
+     faces.push(i-n,i,b-n,b-n,i,b)
+    }
+   }
+  }
+  const top=off+n*(levels.length-1)
+  for(let k=1;k<n-1;k++)faces.push(off,off+k,off+k+1,top,top+k+1,top+k)
+  j.end=positions.length
+ }
+ const body=joint()
+ sew(body,cloth,[[-.065,.146,.109],[.073,.155,.104]])
+ sew(body,jacket,[[.002,.171,.133,0,.58],[.055,.182,.136],[.20,.15,.106],[.38,.18,.12,-.012],[.485,.205,.102,-.018],[.543,.097,.078,-.019]],0,0,10)
+ sew(body,skin,[[.508,.065,.066],[.608,.064,.065]],0,-.03)
+ sew(body,jacket,[[.4,.121,.091],[.485,.148,.118],[.548,.101,.09]],0,.055)
+ sew(body,bag,[[.073,.097,.052,0,.59],[.105,.149,.087],[.36,.157,.095],[.428,.119,.075],[.444,.082,.051]],0,.172,10)
+ sew(body,strap,[[.108,.125,.022],[.219,.126,.024]],0,.246)
+ sew(body,bag,[[.119,.112,.024],[.209,.112,.024]],0,.249)
+ sew(body,trim,[[.268,.048,.012],[.294,.048,.012]],0,.267,6)
+ for(const side of [-1,1]){
+  sew(body,strap,[[.106,.019,.03],[.365,.018,.035],[.454,.021,.089,-.123],[.519,.018,.08,-.199]],side*.104,.17,6)
+  sew(body,trim,[[.314,.012,.019],[.344,.013,.019]],side*.104,.201,5)
+ }
+ sew(body,0x7ea3a7,[[.123,.035,.036],[.267,.034,.036],[.287,.021,.022]],.161,.149)
+ sew(body,strap,[[.281,.022,.022],[.3,.022,.022]],.161,.149)
+ const head=joint()
+ sew(head,skin,[[-.105,.053,.055,-.03],[-.046,.078,.094],[.044,.084,.099],[.088,.064,.077]],0,0,10)
+ sew(head,hair,[[-.07,.074,.054,.05],[.023,.089,.095,.012],[.09,.081,.084]],0,0,10)
+ for(let s of [-1,1])sew(head,skin,[[-.042,.009,.011],[.003,.012,.016]],s*.082,.002,5)
+ sew(head,trim,[[.019,.155,.162,-.012, .74],[.044,.107,.114],[.102,.095,.103],[.122,.065,.072]],0,0,12)
+ sew(head,bag,[[.048,.112,.117],[.067,.107,.114]],0,0,12)
+ const legs=[]
+ for(let sign of [-1,1]){
+  const thigh=joint()
+  sew(thigh,cloth,[[-.451,.054,.059],[-.394,.069,.075],[-.134,.085,.092],[.018,.083,.096]],0,0,7)
+  const calf=joint()
+  sew(calf,cloth,[[-.422,.046,.054],[-.29,.052,.061],[-.146,.064,.078,.014],[-.024,.065,.064],[.028,.058,.058]],0,0,7)
+  sew(calf,0x565967,[[-.409,.052,.06],[-.374,.053,.065]],0,0,7)
+  const boot=joint()
+  sew(boot,shoe,[[-.071,.061,.139,-.057],[-.04,.066,.14,-.057],[.005,.056,.118,-.038],[.038,.05,.066]],0,0,8)
+  sew(boot,0xb18d67,[[-.073,.064,.141,-.057],[-.055,.067,.142,-.057]])
+  const arm=joint()
+  sew(arm,jacket,[[-.316,.047,.052],[-.243,.056,.054],[-.068,.07,.073],[.016,.055,.058],[.038,.037,.041]],0,0,7)
+  const fore=joint()
+  sew(fore,jacket,[[-.247,.042,.045],[-.133,.055,.058],[-.018,.054,.056],[.026,.049,.05]],0,0,7)
+  sew(fore,strap,[[-.254,.044,.047],[-.231,.044,.045]],0,0,6)
+  sew(fore,skin,[[-.365,.021,.036],[-.318,.034,.051],[-.245,.029,.039]],0,0,6)
+  legs.push({sign,thigh,calf,boot,arm,fore})
+ }
+ const geo=new T.BufferGeometry(),rest=new Float32Array(positions)
+ const pos=new T.BufferAttribute(rest.slice(),3).setUsage(T.DynamicDrawUsage)
+ geo.setAttribute('position',pos);geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ geo.setIndex(faces);geo.computeVertexNormals()
+ const normal=geo.attributes.normal.setUsage(T.DynamicDrawUsage),unit=normal.array.slice()
+ geo.boundingSphere=new T.Sphere(new T.Vector3(0,.91,0),1.22)
+ const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.89}))
+ mesh.receiveShadow=true;root.add(mesh)
+ // Contact occlusion is independent of the scene's cached sun shadow.
+ if(gl){
+  const p=[0,.013,0],c=[.012,.008,.006,.42],ix=[]
+  for(let k=0;k<12;k++){
+   const a=k*PI/6;p.push(.35*cos(a),.013,.53*sin(a));c.push(.012,.008,.006,0)
+   ix.push(0,1+(k+1)%12,k+1)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,4));g.setIndex(ix)
+  const shadow=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}))
+  root.add(shadow)
+ }
+ sc.add(root)
+ function put(j,x,y,z,pitch,yaw=0){
+  const a=cos(pitch),b=sin(pitch),c=cos(yaw),d=sin(yaw),p=pos.array,n=normal.array
+  for(let k=j.begin;k<j.end;k+=3){
+   const r=rest[k],s=rest[k+1],t=rest[k+2],q=s*b+t*a
+   p[k]=x+r*c+q*d;p[k+1]=y+s*a-t*b;p[k+2]=z+q*c-r*d
+   const u=unit[k],v=unit[k+1],w=unit[k+2],h=v*b+w*a
+   n[k]=u*c+h*d;n[k+1]=v*a-w*b;n[k+2]=h*c-u*d
+  }
+ }
+ let distance=0,previous=-1
+ const steep=!capital6&&site.model==='crater'
+ const limit=start-finish,stride=steep?.89:1.29
+ const state={root,last:null,replay(){distance=0;previous=-1;state.last=null},update(t){
+  const dt=state.last==null?0:min(.16,max(0,t-state.last))
+  state.last=t
+  distance=min(limit,distance+dt*(steep?.84:1.14+id*.045)*min(1,.08+1.5*(limit-distance)))
+  const z=start-distance,x=centre(z),y=floor(z)
+  root.visible=Math.hypot(cam.position.x-x,cam.position.z-z)>1.12&&Math.abs(cam.position.z-z)<23
+  if(!root.visible||distance===previous)return
+  previous=distance
+  const yaw=atan2(centre(z+.15)-centre(z-.15),.3),ax=cos(yaw),az=sin(yaw)
+  root.position.set(x,y,z);root.rotation.y=yaw
+  if(root.children[1])root.children[1].rotation.x=-Math.atan((floor(z+.29)-floor(z-.29))*ax/.58)
+  const phase=distance/stride,pace=min(1,(limit-distance)*1.8),sway=.023*sin(2*PI*phase)*pace
+  let pelvis=.93-.035*pace*(.5+.5*cos(4*PI*phase))
+  for(const leg of legs){
+   // Lock the sole in world space through heel strike. Swing follows a
+   // smooth stop-to-stop arc, with extra clearance through mid-swing.
+   const f=(phase+(leg.sign<0?.5:0))%1,u=max(0,(f-.56)/.44)
+   const reach=(.28-f+u*u*(3-2*u))*stride*pace
+   const lift=(.093*sin(PI*u)**2+.031*sin(PI*u))*pace,footZ=z-reach,dx=centre(footZ)-x
+   // Offset downhill and uphill feet independently, including the rotated sole.
+   const anchorZ=footZ-leg.sign*.091*az
+   const heel=floor(anchorZ+.084*ax),toe=floor(anchorZ-.198*ax)
+   const bank=Math.atan((toe-heel)/.282)
+   const ankle=max(floor(anchorZ),heel+(toe-heel)*(.084/.282))-y+.073/cos(bank)+lift
+   leg.x=leg.sign*.091+dx*ax+reach*az;leg.z=dx*az-reach*ax;leg.y=ankle
+   leg.tilt=bank-.145*sin(2*PI*u)*pace
+   pelvis=min(pelvis,ankle+sqrt(max(.1,.862**2-leg.z**2)))
+  }
+  const twist=.105*cos(2*PI*(phase-.03))*pace
+  put(body,sway,pelvis,0,-.071,twist)
+  put(head,sway,pelvis+.664,-.075,-.018,.16*sin(distance*.91)-Math.sign(track)*.19)
+  for(const l of legs){
+   const s=l.sign,h=pelvis-l.y,angle=atan2(-l.z,h)+Math.acos(min(1,Math.hypot(l.z,h)/.87))
+   const ky=pelvis-.435*cos(angle),kz=-.435*sin(angle)
+   put(l.thigh,s*.091+sway,pelvis,0,angle)
+   put(l.calf,l.x,ky,kz,atan2(kz-l.z,ky-l.y))
+   put(l.boot,l.x,l.y,l.z,l.tilt,-s*.064)
+   const armAngle=-s*.364*cos(2*PI*(phase-.026))*pace-.13
+   const shoulder=s*.207+sway,top=pelvis+.465,back=-.048-s*.204*twist
+   put(l.arm,shoulder,top,back,armAngle)
+   put(l.fore,shoulder,top-.296*cos(armAngle),back-.296*sin(armAngle),armAngle+.36)
+  }
+  pos.needsUpdate=normal.needsUpdate=true
+ }}
+ return state
+}
 function render(t,menu,shoot,x,z,moving){
  seals8.display(mode==='walk'&&!lensOpen&&!shoot&&!running6,t)
  if(menu)return
@@ -831,6 +1005,7 @@ function render(t,menu,shoot,x,z,moving){
  cam.position.set(wx+Math.cos(yaw)*drift,h+eye-lift25,z-Math.sin(yaw)*drift)
  cam.rotation.set(clamp3(pitch+viewPitch,-1.25,1.32),yaw,0,'YXZ')
  cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
+ visitorW7(t,(mode==='walk'||mode==='profile')&&!lensOpen&&!steady22&&!shoot,D.places.indexOf(site))
  if(skyLayer){
   const orient=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
   skyLayer.style.backgroundPosition=(50+orient.y*22)+'% '+(50-orient.x*160)+'%'
